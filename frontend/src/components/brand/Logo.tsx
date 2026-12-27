@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface LogoProps {
   variant?: 'default' | 'white';
@@ -29,6 +30,7 @@ export const Logo: React.FC<LogoProps> = ({
 }) => {
   const s = sizeMap[size];
   const isWhite = variant === 'white';
+  const { t } = useLanguage();
 
   return (
     <div className={cn('inline-flex items-center gap-3 select-none', className)}>
@@ -107,7 +109,7 @@ export const Logo: React.FC<LogoProps> = ({
                 isWhite ? 'text-white/80' : 'text-ink-secondary'
               )}
             >
-              Field Service Copilot
+              {t.brandSubtext}
             </span>
           )}
         </div>

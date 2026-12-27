@@ -19,16 +19,16 @@ interface AuthContextValue {
   logout: () => void;
 }
 
-const STORAGE_KEY = 'autocheck_pro_demo_user';
+const STORAGE_KEY = 'autocheck_pro_user';
 
 const DEMO_USER: AuthUser = {
   id: 'WRK-104',
   name: 'Rohan Sharma',
-  email: 'rohan.sharma@autocheck.demo',
+  email: 'rohan.sharma@autocheckpro.in',
   role: 'Field Inspector',
   hub: 'Bengaluru North Hub',
   initials: 'RS',
-  isDemo: true,
+  isDemo: false,
 };
 
 function readInitialUser(): AuthUser | null {
@@ -76,13 +76,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     persist(
       {
-        id: 'WRK-DEMO',
+        id: 'WRK-105',
         name: prettyName || 'Field Inspector',
         email,
         role: 'Field Inspector',
-        hub: 'Demo Service Hub',
+        hub: 'Bengaluru North Hub',
         initials: initials || 'FI',
-        isDemo: true,
+        isDemo: false,
       },
       remember
     );
@@ -102,9 +102,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         name: trimmed,
         email,
         role: role || 'Field Inspector',
-        hub: 'Demo Service Hub',
+        hub: 'Bengaluru North Hub',
         initials: initials || 'AC',
-        isDemo: true,
+        isDemo: false,
       },
       true
     );

@@ -45,42 +45,14 @@ export const App: React.FC = () => {
                 {/* Screen 3 — Main Dashboard */}
                 <Route path="/dashboard" element={<DashboardPage />} />
 
-                {/* Phase 2 & Phase 3 Route Shells */}
+                {/* Workspace Routes */}
                 <Route path="/inspections/new" element={<InspectionPage />} />
                 <Route path="/history" element={<RecordsPage key="history" />} />
                 <Route path="/assistant" element={<RecordsPage key="assistant" />} />
                 <Route path="/reports" element={<RecordsPage key="reports" />} />
                 <Route path="/expert-review" element={<RecordsPage key="expert-review" />} />
-                <Route
-                  path="/settings"
-                  element={
-                    <PlaceholderPage
-                      title="Workspace Settings"
-                      phase="Phase 3"
-                      description="Configure backend API mode (VITE_USE_MOCK), language defaults, and service hub task-pack options."
-                      plannedItems={[
-                        'FastAPI endpoint health check preview (/health)',
-                        'Configurable task-pack models and part checklists',
-                        'Notification and accessibility preferences',
-                      ]}
-                    />
-                  }
-                />
-                <Route
-                  path="/help"
-                  element={
-                    <PlaceholderPage
-                      title="Help & Support"
-                      phase="Phase 3"
-                      description="Field capture guidelines, ROI framing instructions, and troubleshooting resources for two-wheeler inspections."
-                      plannedItems={[
-                        'Lighting, glare, and camera distance quick reference',
-                        'Step-by-step guide for drawing accurate part ROI boxes',
-                        'EY Techathon 7.0 demo mode documentation',
-                      ]}
-                    />
-                  }
-                />
+                <Route path="/settings" element={<PlaceholderPage kind="settings" />} />
+                <Route path="/help" element={<PlaceholderPage kind="help" />} />
               </Route>
 
               {/* Fallback */}

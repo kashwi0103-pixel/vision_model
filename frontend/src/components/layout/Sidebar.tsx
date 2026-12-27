@@ -76,7 +76,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           onClick={onCloseMobile}
-          aria-label="Close navigation"
+          aria-label={t.closeNavAria}
           className="lg:hidden p-1.5 rounded-[8px] text-ink-secondary hover:bg-canvas"
         >
           <X className="w-5 h-5" />
@@ -87,8 +87,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={onToggleCollapse}
-            aria-label="Collapse sidebar"
-            title="Collapse sidebar"
+            aria-label={t.collapseSidebarAria}
+            title={t.collapseSidebarAria}
             className="hidden lg:inline-flex p-1.5 rounded-[8px] text-ink-muted hover:text-ink hover:bg-canvas transition-colors"
           >
             <PanelLeftClose className="w-4 h-4" />
@@ -102,8 +102,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={onToggleCollapse}
-            aria-label="Expand sidebar"
-            title="Expand sidebar"
+            aria-label={t.expandSidebarAria}
+            title={t.expandSidebarAria}
             className="p-2 rounded-[10px] text-ink-secondary hover:text-brand hover:bg-brand-light transition-colors"
           >
             <PanelLeftOpen className="w-4 h-4" />
@@ -112,10 +112,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       {/* Primary navigation */}
-      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+      <nav aria-label={t.workspaceSection} className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
         {!isCompact && (
           <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-            Workspace
+            {t.workspaceSection}
           </p>
         )}
 
@@ -170,7 +170,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="pt-5 mt-5 border-t border-line-subtle space-y-1">
           {!isCompact && (
             <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-              System
+              {t.systemSection}
             </p>
           )}
           {utilityNav.map((item) => {
@@ -201,14 +201,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Logout footer */}
       <div className="p-3 border-t border-line-subtle shrink-0">
-        {!isCompact && (
-          <div className="mb-2.5 px-3 py-2.5 rounded-[12px] bg-canvas border border-line-subtle">
-            <p className="text-[11.5px] font-semibold text-ink">EY Techathon 7.0</p>
-            <p className="text-[11px] text-ink-secondary mt-0.5">
-              Demo Mode · Local Fixtures
-            </p>
-          </div>
-        )}
         <button
           type="button"
           onClick={handleLogout}

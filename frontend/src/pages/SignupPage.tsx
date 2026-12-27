@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight, ShieldCheck, Info } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, ShieldCheck, Globe } from 'lucide-react';
 import { Logo } from '../components/brand/Logo';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../components/ui/Toast';
+import { cn } from '../lib/utils';
 import authTechnicianImg from '../assets/auth-technician.jpg';
 
 interface FormErrors {
@@ -18,6 +20,7 @@ interface FormErrors {
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
   const { signup } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
   const { showToast } = useToast();
 
   const [name, setName] = useState('');
@@ -32,19 +35,19 @@ export const SignupPage: React.FC = () => {
   const validate = () => {
     const next: FormErrors = {};
     if (name.trim().length < 2) {
-      next.name = 'Please enter your full name.';
+      next.name = t.authErrName;
     }
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      next.email = 'Please enter a valid work email address.';
+      next.email = t.authErrEmail;
     }
     if (password.length < 8) {
-      next.password = 'Use at least 8 characters.';
+      next.password = t.authErrPassword8;
     }
     if (confirmPassword !== password) {
-      next.confirmPassword = 'Passwords do not match.';
+      next.confirmPassword = t.authErrPasswordMatch;
     }
     if (!acceptTerms) {
-      next.terms = 'Please acknowledge the demonstration workspace notice.';
+      next.terms = t.authErrTerms;
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -54,7 +57,7 @@ export const SignupPage: React.FC = () => {
     e.preventDefault();
     if (!validate()) return;
     signup(name, email.trim(), role);
-    showToast('Demo account created locally. Welcome to AutoCheck Pro!', 'success');
+    showToast(t.toastAccountCreated, 'success');
     navigate('/dashboard');
   };
 
@@ -69,7 +72,7 @@ export const SignupPage: React.FC = () => {
         <div className="relative z-10 flex items-center justify-between">
           <Logo variant="white" size="md" showSubtext />
           <span className="text-[12px] font-medium px-3 py-1.5 rounded-pill bg-white/15 border border-white/20">
-            Field Worker Onboarding
+            {t.authBadgeOnboarding}
           </span>
         </div>
 
@@ -77,7 +80,7 @@ export const SignupPage: React.FC = () => {
           <div className="relative rounded-[20px] overflow-hidden border border-white/25 shadow-elevated aspect-[4/3] max-w-[520px]">
             <img
               src={authTechnicianImg}
-              alt="Field inspector evaluating a modern scooter with tablet software"
+              alt={t.authTechImgAlt}
               className="w-full h-full object-cover object-[center_18%]"
             />
             <div className="absolute bottom-4 left-4 right-4 bg-white/95 text-ink rounded-[14px] px-4 py-3 flex items-center gap-3 shadow-elevated">
@@ -85,10 +88,8 @@ export const SignupPage: React.FC = () => {
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-[13px] font-semibold">Built for Every Field Worker</p>
-                <p className="text-[11.5px] text-ink-secondary truncate">
-                  Clear guided capture checklists &amp; multilingual support
-                </p>
+                <p className="text-[13px] font-semibold">{t.authSignupCardTitle}</p>
+                <p className="text-[11.5px] text-ink-secondary truncate">{t.authSignupCardDesc}</p>
               </div>
             </div>
           </div>
@@ -96,41 +97,68 @@ export const SignupPage: React.FC = () => {
 
         <div className="relative z-10 max-w-md">
           <h2 className="font-display text-[32px] xl:text-[36px] font-bold leading-tight tracking-tight">
-            Smarter Inspections.
+            {t.authHeadlineLine1}
             <br />
-            Better Decisions.
+            {t.authHeadlineLine2}
           </h2>
           <p className="mt-3 text-[14.5px] text-white/85 leading-relaxed">
-            Set up your local inspector profile to explore guided evidence
-            capture, ROI selection, and review-ready report generation.
+            {t.authSignupDesc}
           </p>
         </div>
       </section>
 
       {/* Right 50% Registration Form */}
-      <section className="flex flex-col items-center justify-center px-6 py-10 sm:px-10 lg:px-14 bg-surface">
+      <section className="relative flex flex-col items-center justify-center px-6 py-10 sm:px-10 lg:px-14 bg-surface">
+        <div
+          className="absolute top-5 right-5 inline-flex items-center h-9 px-1 rounded-[10px] bg-canvas border border-line"
+          role="group"
+          aria-label={t.selectLanguageAria}
+        >
+          <Globe className="w-3.5 h-3.5 text-ink-secondary ml-1.5 mr-1" />
+          <button
+            type="button"
+            onClick={() => setLanguage('en')}
+            className={cn(
+              'px-2 h-7 rounded-[7px] text-[12px] font-semibold transition-colors',
+              language === 'en'
+                ? 'bg-surface text-brand shadow-sm border border-line/60'
+                : 'text-ink-secondary hover:text-ink'
+            )}
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            onClick={() => setLanguage('hi')}
+            className={cn(
+              'px-2 h-7 rounded-[7px] text-[12px] font-semibold transition-colors',
+              language === 'hi'
+                ? 'bg-surface text-brand shadow-sm border border-line/60'
+                : 'text-ink-secondary hover:text-ink'
+            )}
+          >
+            हिं
+          </button>
+        </div>
+
         <div className="w-full max-w-[440px]">
           <div className="lg:hidden mb-7">
             <Logo size="md" showSubtext />
           </div>
 
           <div className="mb-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-brand-light text-brand text-[12px] font-medium mb-3.5">
-              <Info className="w-3.5 h-3.5" />
-              Demo Registration · Stored locally in browser
-            </div>
             <h1 className="font-display text-[30px] font-bold text-ink tracking-tight">
-              Create Account
+              {t.authCreateAccount}
             </h1>
             <p className="mt-1.5 text-[14px] text-ink-secondary">
-              Register your inspector profile for the AutoCheck Pro workspace.
+              {t.authSignupSubtitle}
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
             <div>
               <label htmlFor="signup-name" className="block text-[13px] font-medium text-ink mb-1.5">
-                Full Name
+                {t.authFullName}
               </label>
               <input
                 id="signup-name"
@@ -140,7 +168,7 @@ export const SignupPage: React.FC = () => {
                   setName(e.target.value);
                   setErrors((p) => ({ ...p, name: undefined }));
                 }}
-                placeholder="e.g. Priya Verma"
+                placeholder={t.authNamePlaceholder}
                 className="w-full h-11 px-3.5 rounded-[12px] border border-line text-[14px] focus:border-brand focus:ring-2 focus:ring-brand/15 outline-none transition"
               />
               {errors.name && <p className="mt-1 text-[12px] text-status-error">{errors.name}</p>}
@@ -149,7 +177,7 @@ export const SignupPage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label htmlFor="signup-email" className="block text-[13px] font-medium text-ink mb-1.5">
-                  Work Email
+                  {t.authWorkEmail}
                 </label>
                 <input
                   id="signup-email"
@@ -159,7 +187,7 @@ export const SignupPage: React.FC = () => {
                     setEmail(e.target.value);
                     setErrors((p) => ({ ...p, email: undefined }));
                   }}
-                  placeholder="name@hub.com"
+                  placeholder={t.authEmailPlaceholder}
                   className="w-full h-11 px-3.5 rounded-[12px] border border-line text-[14px] focus:border-brand focus:ring-2 focus:ring-brand/15 outline-none transition"
                 />
                 {errors.email && <p className="mt-1 text-[12px] text-status-error">{errors.email}</p>}
@@ -167,7 +195,7 @@ export const SignupPage: React.FC = () => {
 
               <div>
                 <label htmlFor="signup-role" className="block text-[13px] font-medium text-ink mb-1.5">
-                  Workspace Role
+                  {t.authWorkspaceRole}
                 </label>
                 <select
                   id="signup-role"
@@ -175,16 +203,16 @@ export const SignupPage: React.FC = () => {
                   onChange={(e) => setRole(e.target.value)}
                   className="w-full h-11 px-3 rounded-[12px] border border-line bg-surface text-[14px] focus:border-brand focus:ring-2 focus:ring-brand/15 outline-none transition"
                 >
-                  <option>Field Inspector</option>
-                  <option>Expert Reviewer</option>
-                  <option>Hub Supervisor</option>
+                  <option value="Field Inspector">{t.authRoleInspector}</option>
+                  <option value="Expert Reviewer">{t.authRoleReviewer}</option>
+                  <option value="Hub Supervisor">{t.authRoleSupervisor}</option>
                 </select>
               </div>
             </div>
 
             <div>
               <label htmlFor="signup-password" className="block text-[13px] font-medium text-ink mb-1.5">
-                Password
+                {t.authPassword}
               </label>
               <div className="relative">
                 <input
@@ -195,13 +223,13 @@ export const SignupPage: React.FC = () => {
                     setPassword(e.target.value);
                     setErrors((p) => ({ ...p, password: undefined }));
                   }}
-                  placeholder="Minimum 8 characters"
+                  placeholder={t.authMinCharsPlaceholder}
                   className="w-full h-11 pl-3.5 pr-11 rounded-[12px] border border-line text-[14px] focus:border-brand focus:ring-2 focus:ring-brand/15 outline-none transition"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((p) => !p)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? t.authHidePassword : t.authShowPassword}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-secondary hover:text-ink p-1"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -212,7 +240,7 @@ export const SignupPage: React.FC = () => {
 
             <div>
               <label htmlFor="signup-confirm" className="block text-[13px] font-medium text-ink mb-1.5">
-                Confirm Password
+                {t.authConfirmPassword}
               </label>
               <input
                 id="signup-confirm"
@@ -222,7 +250,7 @@ export const SignupPage: React.FC = () => {
                   setConfirmPassword(e.target.value);
                   setErrors((p) => ({ ...p, confirmPassword: undefined }));
                 }}
-                placeholder="Re-enter password"
+                placeholder={t.authReenterPasswordPlaceholder}
                 className="w-full h-11 px-3.5 rounded-[12px] border border-line text-[14px] focus:border-brand focus:ring-2 focus:ring-brand/15 outline-none transition"
               />
               {errors.confirmPassword && (
@@ -241,10 +269,7 @@ export const SignupPage: React.FC = () => {
                   }}
                   className="mt-0.5 w-4 h-4 rounded accent-[#FF5C00]"
                 />
-                <span>
-                  I understand this account operates in local demonstration mode
-                  until connected to a backend authentication server.
-                </span>
+                <span>{t.authTermsText}</span>
               </label>
               {errors.terms && <p className="mt-1 text-[12px] text-status-error">{errors.terms}</p>}
             </div>
@@ -256,18 +281,18 @@ export const SignupPage: React.FC = () => {
                 size="lg"
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
-                Create Demo Account
+                {t.authCreateAccount}
               </Button>
             </div>
           </form>
 
           <p className="mt-6 text-center text-[14px] text-ink-secondary">
-            Already registered?{' '}
+            {t.authAlreadyRegistered}{' '}
             <Link
               to="/login"
               className="font-semibold text-brand hover:text-brand-hover transition-colors"
             >
-              Sign In
+              {t.authSignIn}
             </Link>
           </p>
         </div>

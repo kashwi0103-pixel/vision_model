@@ -28,6 +28,7 @@ import { Button } from '../components/ui/Button';
 import { Badge, type BadgeTone } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
 import { useLanguage } from '../context/LanguageContext';
+import { localizeTableDate, localizeTerm } from '../i18n/translations';
 import {
   DEMO_ACTIVITY_SERIES,
   DEMO_PENDING_REVIEWS,
@@ -37,13 +38,6 @@ import {
 import heroScooterImg from '../assets/hero-scooter.jpg';
 import type { LayoutOutletContext } from '../components/layout/AppLayout';
 import type { RecordStatus, InspectionStatus } from '../types/inspection';
-
-const recordBadgeMeta: Record<RecordStatus, { label: string; tone: BadgeTone }> = {
-  completed: { label: 'Completed', tone: 'success' },
-  pending_review: { label: 'Review Required', tone: 'orange' },
-  retake_required: { label: 'Needs Recapture', tone: 'warning' },
-  draft: { label: 'Draft', tone: 'neutral' },
-};
 
 const reviewStatusTone = (status: InspectionStatus): BadgeTone => {
   switch (status) {
@@ -62,8 +56,39 @@ const reviewStatusTone = (status: InspectionStatus): BadgeTone => {
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const { searchQuery } = useOutletContext<LayoutOutletContext>();
+
+  const recordBadgeMeta: Record<RecordStatus, { label: string; tone: BadgeTone }> = {
+    completed: { label: t.statusCompleted, tone: 'success' },
+    pending_review: { label: t.statusReviewRequired, tone: 'orange' },
+    retake_required: { label: t.statusNeedsRecapture, tone: 'warning' },
+    draft: { label: t.statusDraft, tone: 'neutral' },
+  };
+
+  const reviewBadgeLabel = (status: InspectionStatus): string => {
+    switch (status) {
+      case 'Review Required':
+        return t.statusReviewRequired;
+      case 'Needs Recapture':
+        return t.statusNeedsRecapture;
+      case 'No Candidate in Captured Region':
+        return t.statusNoCandidate;
+      case 'Insufficient Reference Coverage':
+        return t.statusLowRefCoverage;
+      default:
+        return localizeTerm(status, language);
+    }
+  };
+
+  const activityData = useMemo(
+    () =>
+      DEMO_ACTIVITY_SERIES.map((d) => ({
+        ...d,
+        day: localizeTerm(d.day, language),
+      })),
+    [language]
+  );
 
   const filteredInspections = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -82,28 +107,28 @@ export const DashboardPage: React.FC = () => {
     {
       label: t.kpiTotal,
       value: DEMO_SUMMARY_STATS.totalInspections,
-      meta: 'Last 30 days · Demo',
+      meta: t.kpiTotalMeta,
       icon: ClipboardList,
       iconBg: 'bg-brand-light text-brand',
     },
     {
       label: t.kpiCompleted,
       value: DEMO_SUMMARY_STATS.completedInspections,
-      meta: 'Report packets ready',
+      meta: t.kpiCompletedMeta,
       icon: ClipboardCheck,
       iconBg: 'bg-status-successBg text-status-success',
     },
     {
       label: t.kpiPending,
       value: DEMO_SUMMARY_STATS.pendingReviews,
-      meta: 'Awaiting human review',
+      meta: t.kpiPendingMeta,
       icon: Clock,
       iconBg: 'bg-status-warningBg text-amber-600',
     },
     {
       label: t.kpiRetakes,
       value: DEMO_SUMMARY_STATS.retakesRequired,
-      meta: 'Glare or blur flagged',
+      meta: t.kpiRetakesMeta,
       icon: RotateCcw,
       iconBg: 'bg-status-errorBg text-status-error',
     },
@@ -142,7 +167,7 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Promotional Hero Banner */}
+      {/* Hero Banner */}
       <motion.section
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -150,7 +175,6 @@ export const DashboardPage: React.FC = () => {
         className="relative overflow-hidden rounded-[20px] bg-surface border border-line shadow-card"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 items-center min-h-[250px] xl:min-h-[272px]">
-          {/* Left Copy Column */}
           <div className="lg:col-span-6 p-7 xl:p-10 relative z-10">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-brand-light text-brand text-[12px] font-semibold mb-4">
               {t.heroEyebrow}
@@ -179,9 +203,7 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Vehicle Visual with subtle orange geometric backdrop */}
           <div className="lg:col-span-6 relative h-[220px] sm:h-[260px] lg:h-full min-h-[250px] xl:min-h-[272px] bg-[#FFF8F4] flex items-center justify-center overflow-hidden">
-            {/* Subtle outer-edge geometric shapes kept clear of scooter body */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -right-24 -top-24 w-[280px] h-[280px] rounded-full bg-brand/[0.08]"
@@ -196,7 +218,7 @@ export const DashboardPage: React.FC = () => {
             />
             <img
               src={heroScooterImg}
-              alt="Modern white and charcoal electric scooter with orange accent trim"
+              alt={t.heroImgAlt}
               className="relative z-[5] w-full h-full object-contain object-center px-6 py-2 scale-[1.04] mix-blend-multiply"
             />
           </div>
@@ -204,7 +226,7 @@ export const DashboardPage: React.FC = () => {
       </motion.section>
 
       {/* Four KPI Summary Cards */}
-      <section aria-label="Inspection summary metrics" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+      <section aria-label={t.kpiSectionAria} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
         {kpiCards.map((kpi) => {
           const Icon = kpi.icon;
           return (
@@ -271,7 +293,6 @@ export const DashboardPage: React.FC = () => {
 
       {/* 12-Column Analytics + Pending Review Panel */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* Inspection Activity Chart (8 cols) */}
         <Card padding="lg" className="xl:col-span-8 flex flex-col">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
             <div>
@@ -285,15 +306,15 @@ export const DashboardPage: React.FC = () => {
             <div className="flex items-center gap-4 text-[12px] font-medium text-ink-secondary">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-[3px] bg-brand" />
-                Completed
+                {t.legendCompleted}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-[3px] bg-amber-400" />
-                Pending Review
+                {t.legendPendingReview}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-[3px] bg-neutral-300" />
-                Retakes
+                {t.legendRetakes}
               </span>
             </div>
           </div>
@@ -301,7 +322,7 @@ export const DashboardPage: React.FC = () => {
           <div className="w-full h-[270px] mt-auto">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
-                data={DEMO_ACTIVITY_SERIES}
+                data={activityData}
                 margin={{ top: 6, right: 8, left: -18, bottom: 0 }}
                 barGap={4}
               >
@@ -331,15 +352,14 @@ export const DashboardPage: React.FC = () => {
                     fontSize: '12.5px',
                   }}
                 />
-                <Bar dataKey="completed" name="Completed" fill="#FF5C00" radius={[6, 6, 0, 0]} maxBarSize={22} />
-                <Bar dataKey="pendingReview" name="Pending Review" fill="#FBBF24" radius={[6, 6, 0, 0]} maxBarSize={22} />
-                <Bar dataKey="retakes" name="Retakes" fill="#D1D5DB" radius={[6, 6, 0, 0]} maxBarSize={22} />
+                <Bar dataKey="completed" name={t.legendCompleted} fill="#FF5C00" radius={[6, 6, 0, 0]} maxBarSize={22} />
+                <Bar dataKey="pendingReview" name={t.legendPendingReview} fill="#FBBF24" radius={[6, 6, 0, 0]} maxBarSize={22} />
+                <Bar dataKey="retakes" name={t.legendRetakes} fill="#D1D5DB" radius={[6, 6, 0, 0]} maxBarSize={22} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </Card>
 
-        {/* Pending Review Panel (4 cols) */}
         <Card padding="md" className="xl:col-span-4 flex flex-col">
           <div className="flex items-start justify-between gap-2 mb-4">
             <div>
@@ -371,17 +391,15 @@ export const DashboardPage: React.FC = () => {
                         {item.vehicleModel}
                       </span>
                       <span className="text-[11px] text-ink-muted whitespace-nowrap">
-                        {item.submittedAt}
+                        {localizeTerm(item.submittedAt, language)}
                       </span>
                     </div>
                     <p className="text-[12px] text-ink-secondary mt-0.5 leading-snug line-clamp-2">
-                      {item.partLabel} · {item.issueSummary}
+                      {localizeTerm(item.partLabel, language)} · {localizeTerm(item.issueSummary, language)}
                     </p>
                     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                       <Badge tone={reviewStatusTone(item.reviewStatus)} dot>
-                        {item.reviewStatus === 'Insufficient Reference Coverage'
-                          ? 'Low Ref Coverage'
-                          : item.reviewStatus}
+                        {reviewBadgeLabel(item.reviewStatus)}
                       </Badge>
                       <button
                         type="button"
@@ -399,7 +417,7 @@ export const DashboardPage: React.FC = () => {
 
           <div className="mt-4 pt-3 border-t border-line-subtle flex items-center gap-2 text-[11.5px] text-ink-secondary">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-            <span>AI observations require human review before any decision.</span>
+            <span>{t.aiReviewWarning}</span>
           </div>
         </Card>
       </section>
@@ -415,24 +433,21 @@ export const DashboardPage: React.FC = () => {
               {t.recentSubtitle}
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
-            <Badge tone="neutral">Demonstration Data</Badge>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate('/history')}
-              rightIcon={<ChevronRight className="w-4 h-4" />}
-            >
-              {t.viewAll}
-            </Button>
-          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('/history')}
+            rightIcon={<ChevronRight className="w-4 h-4" />}
+          >
+            {t.viewAll}
+          </Button>
         </div>
 
         {filteredInspections.length === 0 ? (
           <div className="p-6">
             <EmptyState
-              title="No matching inspections"
-              description={`No sample records match "${searchQuery}". Try searching by ID, model, or worker name.`}
+              title={t.noMatchingInspections}
+              description={t.noMatchingInspectionsDesc(searchQuery)}
             />
           </div>
         ) : (
@@ -440,12 +455,12 @@ export const DashboardPage: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-canvas/70 border-b border-line text-[12px] font-semibold text-ink-secondary uppercase tracking-wider">
-                  <th className="py-3.5 px-6">Vehicle</th>
-                  <th className="py-3.5 px-4">Inspection ID</th>
-                  <th className="py-3.5 px-4">Date &amp; Time</th>
-                  <th className="py-3.5 px-4">Assigned Worker</th>
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-6 text-right">Action</th>
+                  <th className="py-3.5 px-6">{t.tableVehicle}</th>
+                  <th className="py-3.5 px-4">{t.tableInspectionId}</th>
+                  <th className="py-3.5 px-4">{t.tableDateTime}</th>
+                  <th className="py-3.5 px-4">{t.tableWorker}</th>
+                  <th className="py-3.5 px-4">{t.tableStatus}</th>
+                  <th className="py-3.5 px-6 text-right">{t.tableAction}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-subtle text-[13.5px]">
@@ -468,7 +483,7 @@ export const DashboardPage: React.FC = () => {
                               {row.brand} {row.model}
                             </p>
                             <p className="text-[12px] text-ink-secondary truncate">
-                              {row.partLabel}
+                              {localizeTerm(row.partLabel, language)}
                               {row.registrationNumber ? ` · ${row.registrationNumber}` : ''}
                             </p>
                           </div>
@@ -478,7 +493,7 @@ export const DashboardPage: React.FC = () => {
                         {row.id}
                       </td>
                       <td className="py-3.5 px-4 text-ink-secondary whitespace-nowrap">
-                        {row.dateTime}
+                        {localizeTableDate(row.dateTime, language)}
                       </td>
                       <td className="py-3.5 px-4 text-ink whitespace-nowrap">
                         {row.assignedWorker}

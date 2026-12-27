@@ -17,7 +17,7 @@
   html,
   body {
     height: 100%;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
     background-color: var(--color-canvas);
     color: var(--color-ink);
   }
@@ -26,7 +26,7 @@
   h2,
   h3,
   h4 {
-    font-family: 'Poppins', 'Inter', system-ui, sans-serif;
+    font-family: 'Poppins', 'Noto Sans Devanagari', 'Inter', system-ui, sans-serif;
   }
 
   *:focus-visible {

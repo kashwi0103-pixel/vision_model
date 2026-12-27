@@ -2,11 +2,13 @@ import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Logo } from '../components/brand/Logo';
+import { useLanguage } from '../context/LanguageContext';
 
 export const SPLASH_SEEN_KEY = 'autocheck_pro_splash_seen';
 
 export const SplashPage: React.FC = () => {
   const navigate = useNavigate();
+  const { t } = useLanguage();
 
   useEffect(() => {
     const alreadySeen = window.sessionStorage.getItem(SPLASH_SEEN_KEY) === 'true';
@@ -52,7 +54,7 @@ export const SplashPage: React.FC = () => {
           AutoCheck Pro
         </h1>
         <p className="mt-2.5 text-[15px] md:text-[16px] text-white/85 font-medium tracking-wide">
-          AI-Powered Vehicle Inspection &amp; Field Service Copilot
+          {t.splashSubtitle}
         </p>
 
         {/* Minimal loading bar */}
@@ -66,7 +68,7 @@ export const SplashPage: React.FC = () => {
         </div>
 
         <p className="mt-4 text-[12px] text-white/75 tracking-wider uppercase font-medium">
-          EY Techathon 7.0 · AI for Every Worker
+          {t.splashTagline}
         </p>
       </motion.div>
 
@@ -75,7 +77,7 @@ export const SplashPage: React.FC = () => {
         onClick={handleSkip}
         className="absolute bottom-8 right-8 text-[13px] font-medium text-white/80 hover:text-white transition-colors px-3 py-1.5 rounded-[10px] hover:bg-white/10"
       >
-        Skip intro →
+        {t.skipIntro}
       </button>
     </main>
   );

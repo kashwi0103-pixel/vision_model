@@ -1,20 +1,23 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight, ShieldCheck, CheckCircle2, Info } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, ShieldCheck, CheckCircle2, Globe } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Logo } from '../components/brand/Logo';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../components/ui/Toast';
+import { cn } from '../lib/utils';
 import authTechnicianImg from '../assets/auth-technician.jpg';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { loginWithEmail, loginDemo } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
   const { showToast } = useToast();
 
-  const [email, setEmail] = useState('rohan.sharma@autocheck.demo');
-  const [password, setPassword] = useState('demo1234');
+  const [email, setEmail] = useState('rohan.sharma@autocheckpro.in');
+  const [password, setPassword] = useState('inspector123');
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
@@ -24,10 +27,10 @@ export const LoginPage: React.FC = () => {
   const validate = () => {
     const next: { email?: string; password?: string } = {};
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      next.email = 'Please enter a valid work email address.';
+      next.email = t.authErrEmail;
     }
     if (!password || password.length < 6) {
-      next.password = 'Password must be at least 6 characters.';
+      next.password = t.authErrPassword;
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -37,31 +40,30 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     if (!validate()) return;
     loginWithEmail(email.trim(), remember);
-    showToast('Signed in using local demo authentication.', 'success');
+    showToast(t.toastSignedIn, 'success');
     navigate('/dashboard');
   };
 
-  const handleDemoAccess = () => {
+  const handleQuickSignIn = () => {
     loginDemo();
-    showToast('Entered Demonstration Mode as Rohan Sharma (Field Inspector).', 'info');
+    showToast(t.toastQuickSignedIn, 'info');
     navigate('/dashboard');
   };
 
   const handleForgotSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setErrors({ email: 'Enter your registered email to preview reset flow.' });
+      setErrors({ email: t.authErrResetEmail });
       return;
     }
     setForgotSent(true);
-    showToast('Demo password reset preview sent (no live email dispatched).', 'info');
+    showToast(t.toastResetSent, 'info');
   };
 
   return (
     <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-2 bg-surface">
       {/* Left 50% Branded Visual Panel */}
       <section className="relative hidden lg:flex flex-col justify-between bg-brand p-10 xl:p-14 overflow-hidden text-white">
-        {/* Subtle geometric shapes */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-28 -right-28 w-[380px] h-[380px] rounded-full border-[42px] border-white/10"
@@ -74,11 +76,10 @@ export const LoginPage: React.FC = () => {
         <div className="relative z-10 flex items-center justify-between">
           <Logo variant="white" size="md" showSubtext />
           <span className="text-[12px] font-medium px-3 py-1.5 rounded-pill bg-white/15 border border-white/20">
-            EY Techathon 7.0
+            {t.authBadgePlatform}
           </span>
         </div>
 
-        {/* Center editorial image card */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
@@ -88,7 +89,7 @@ export const LoginPage: React.FC = () => {
           <div className="relative rounded-[20px] overflow-hidden border border-white/25 shadow-elevated bg-white/10 aspect-[4/3] max-w-[520px]">
             <img
               src={authTechnicianImg}
-              alt="Field technician inspecting a modern electric scooter with a digital tablet"
+              alt={t.authTechImgAlt}
               className="w-full h-full object-cover object-[center_18%]"
             />
             <div className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-sm text-ink rounded-[14px] px-4 py-3 flex items-center gap-3 shadow-elevated">
@@ -96,59 +97,78 @@ export const LoginPage: React.FC = () => {
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-[13px] font-semibold truncate">
-                  Evidence-First AI Workflow
-                </p>
-                <p className="text-[11.5px] text-ink-secondary truncate">
-                  DINOv2 visual comparison · Human-in-the-loop review
-                </p>
+                <p className="text-[13px] font-semibold truncate">{t.authCardTitle}</p>
+                <p className="text-[11.5px] text-ink-secondary truncate">{t.authCardDesc}</p>
               </div>
             </div>
           </div>
         </motion.div>
 
-        {/* Bottom brand headline */}
         <div className="relative z-10 max-w-md">
           <h2 className="font-display text-[32px] xl:text-[36px] font-bold leading-tight tracking-tight">
-            Smarter Inspections.
+            {t.authHeadlineLine1}
             <br />
-            Better Decisions.
+            {t.authHeadlineLine2}
           </h2>
           <p className="mt-3 text-[14.5px] text-white/85 leading-relaxed">
-            AutoCheck Pro helps field workers capture clean vehicle evidence,
-            highlight unconfirmed visual anomalies, and prepare review-ready
-            service reports faster.
+            {t.authLoginDesc}
           </p>
           <div className="mt-5 flex flex-wrap gap-4 text-[12.5px] text-white/90 font-medium">
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4" /> Guided Part Capture
+              <CheckCircle2 className="w-4 h-4" /> {t.authFeatureCapture}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4" /> EN / HI Voice Copilot
+              <CheckCircle2 className="w-4 h-4" /> {t.authFeatureVoice}
             </span>
           </div>
         </div>
       </section>
 
       {/* Right 50% Authentication Form Panel */}
-      <section className="flex flex-col items-center justify-center px-6 py-12 sm:px-10 lg:px-14 bg-surface">
+      <section className="relative flex flex-col items-center justify-center px-6 py-12 sm:px-10 lg:px-14 bg-surface">
+        <div
+          className="absolute top-5 right-5 inline-flex items-center h-9 px-1 rounded-[10px] bg-canvas border border-line"
+          role="group"
+          aria-label={t.selectLanguageAria}
+        >
+          <Globe className="w-3.5 h-3.5 text-ink-secondary ml-1.5 mr-1" />
+          <button
+            type="button"
+            onClick={() => setLanguage('en')}
+            className={cn(
+              'px-2 h-7 rounded-[7px] text-[12px] font-semibold transition-colors',
+              language === 'en'
+                ? 'bg-surface text-brand shadow-sm border border-line/60'
+                : 'text-ink-secondary hover:text-ink'
+            )}
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            onClick={() => setLanguage('hi')}
+            className={cn(
+              'px-2 h-7 rounded-[7px] text-[12px] font-semibold transition-colors',
+              language === 'hi'
+                ? 'bg-surface text-brand shadow-sm border border-line/60'
+                : 'text-ink-secondary hover:text-ink'
+            )}
+          >
+            हिं
+          </button>
+        </div>
+
         <div className="w-full max-w-[420px]">
           <div className="lg:hidden mb-8">
             <Logo size="md" showSubtext />
           </div>
 
           <div className="mb-7">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-brand-light text-brand text-[12px] font-medium mb-4">
-              <Info className="w-3.5 h-3.5" />
-              Demo Authentication · No backend connected
-            </div>
             <h1 className="font-display text-[30px] font-bold text-ink tracking-tight">
-              {showForgot ? 'Reset Password' : 'Welcome Back'}
+              {showForgot ? t.authResetPassword : t.authWelcomeBack}
             </h1>
             <p className="mt-1.5 text-[14.5px] text-ink-secondary">
-              {showForgot
-                ? 'Enter your email address to preview the password reset workflow.'
-                : 'Sign in to access your AutoCheck Pro inspection workspace.'}
+              {showForgot ? t.authResetDesc : t.authSignInDesc}
             </p>
           </div>
 
@@ -159,7 +179,7 @@ export const LoginPage: React.FC = () => {
                   htmlFor="login-email"
                   className="block text-[13px] font-medium text-ink mb-1.5"
                 >
-                  Work Email
+                  {t.authWorkEmail}
                 </label>
                 <input
                   id="login-email"
@@ -169,7 +189,7 @@ export const LoginPage: React.FC = () => {
                     setEmail(e.target.value);
                     setErrors((prev) => ({ ...prev, email: undefined }));
                   }}
-                  placeholder="name@company.com"
+                  placeholder={t.authEmailPlaceholder}
                   className="w-full h-11 px-3.5 rounded-[12px] border border-line bg-surface text-[14px] text-ink placeholder:text-ink-muted focus:border-brand focus:ring-2 focus:ring-brand/15 outline-none transition"
                 />
                 {errors.email && (
@@ -182,7 +202,7 @@ export const LoginPage: React.FC = () => {
                   htmlFor="login-password"
                   className="block text-[13px] font-medium text-ink mb-1.5"
                 >
-                  Password
+                  {t.authPassword}
                 </label>
                 <div className="relative">
                   <input
@@ -193,13 +213,13 @@ export const LoginPage: React.FC = () => {
                       setPassword(e.target.value);
                       setErrors((prev) => ({ ...prev, password: undefined }));
                     }}
-                    placeholder="Enter your password"
+                    placeholder={t.authPasswordPlaceholder}
                     className="w-full h-11 pl-3.5 pr-11 rounded-[12px] border border-line bg-surface text-[14px] text-ink placeholder:text-ink-muted focus:border-brand focus:ring-2 focus:ring-brand/15 outline-none transition"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t.authHidePassword : t.authShowPassword}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-secondary hover:text-ink p-1"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -218,7 +238,7 @@ export const LoginPage: React.FC = () => {
                     onChange={(e) => setRemember(e.target.checked)}
                     className="w-4 h-4 rounded accent-[#FF5C00] border-line"
                   />
-                  Remember me
+                  {t.authRememberMe}
                 </label>
                 <button
                   type="button"
@@ -228,7 +248,7 @@ export const LoginPage: React.FC = () => {
                   }}
                   className="text-[13.5px] font-medium text-brand hover:text-brand-hover transition-colors"
                 >
-                  Forgot password?
+                  {t.authForgotPassword}
                 </button>
               </div>
 
@@ -239,7 +259,7 @@ export const LoginPage: React.FC = () => {
                   size="lg"
                   rightIcon={<ArrowRight className="w-4 h-4" />}
                 >
-                  Log In
+                  {t.authLogIn}
                 </Button>
 
                 <div className="relative py-1">
@@ -247,7 +267,7 @@ export const LoginPage: React.FC = () => {
                     <div className="w-full border-t border-line" />
                   </div>
                   <div className="relative flex justify-center text-[12px]">
-                    <span className="px-3 bg-surface text-ink-muted">or quick preview</span>
+                    <span className="px-3 bg-surface text-ink-muted">{t.authOrQuickAccess}</span>
                   </div>
                 </div>
 
@@ -256,9 +276,9 @@ export const LoginPage: React.FC = () => {
                   variant="soft"
                   fullWidth
                   size="md"
-                  onClick={handleDemoAccess}
+                  onClick={handleQuickSignIn}
                 >
-                  Continue with Demo Access
+                  {t.authQuickSignIn}
                 </Button>
               </div>
             </form>
@@ -269,7 +289,7 @@ export const LoginPage: React.FC = () => {
                   htmlFor="forgot-email"
                   className="block text-[13px] font-medium text-ink mb-1.5"
                 >
-                  Work Email
+                  {t.authWorkEmail}
                 </label>
                 <input
                   id="forgot-email"
@@ -279,7 +299,7 @@ export const LoginPage: React.FC = () => {
                     setEmail(e.target.value);
                     setErrors({});
                   }}
-                  placeholder="name@company.com"
+                  placeholder={t.authEmailPlaceholder}
                   className="w-full h-11 px-3.5 rounded-[12px] border border-line bg-surface text-[14px] text-ink focus:border-brand focus:ring-2 focus:ring-brand/15 outline-none transition"
                 />
                 {errors.email && (
@@ -289,13 +309,12 @@ export const LoginPage: React.FC = () => {
 
               {forgotSent && (
                 <div className="p-3.5 rounded-[12px] bg-status-successBg border border-emerald-200 text-[13px] text-emerald-800">
-                  Demo reset preview confirmed for <strong>{email}</strong>. Connect a backend
-                  auth service to send real reset links.
+                  {t.authResetSentPrefix} <strong>{email}</strong>. {t.authResetSentSuffix}
                 </div>
               )}
 
               <Button type="submit" fullWidth size="lg">
-                Send Reset Link
+                {t.authSendResetLink}
               </Button>
               <Button
                 type="button"
@@ -303,24 +322,23 @@ export const LoginPage: React.FC = () => {
                 fullWidth
                 onClick={() => setShowForgot(false)}
               >
-                Back to Sign In
+                {t.authBackToSignIn}
               </Button>
             </form>
           )}
 
           <p className="mt-7 text-center text-[14px] text-ink-secondary">
-            Don&apos;t have an account?{' '}
+            {t.authNoAccount}{' '}
             <Link
               to="/signup"
               className="font-semibold text-brand hover:text-brand-hover transition-colors"
             >
-              Create Account
+              {t.authCreateAccount}
             </Link>
           </p>
 
           <p className="mt-6 text-center text-[12px] text-ink-muted leading-relaxed">
-            Local demo session only — no inspection images or credentials leave
-            your browser in demonstration mode.
+            {t.authFooterNote}
           </p>
         </div>
       </section>

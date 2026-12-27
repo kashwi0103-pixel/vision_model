@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Bell, Globe, Menu, Search } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { localizeTerm } from '../../i18n/translations';
 import { DEMO_NOTIFICATIONS } from '../../data/mockInspections';
 import { cn } from '../../lib/utils';
 
@@ -43,7 +44,7 @@ export const Topbar: React.FC<TopbarProps> = ({
         <button
           type="button"
           onClick={onOpenMobileNav}
-          aria-label="Open navigation menu"
+          aria-label={t.openMenuAria}
           className="lg:hidden p-2 rounded-[10px] text-ink-secondary hover:bg-canvas hover:text-ink"
         >
           <Menu className="w-5 h-5" />
@@ -52,10 +53,6 @@ export const Topbar: React.FC<TopbarProps> = ({
           <h1 className="font-display text-[20px] xl:text-[22px] font-bold text-ink tracking-tight truncate">
             {title}
           </h1>
-          <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill bg-brand-light text-brand border border-brand-muted/60 text-[11.5px] font-medium whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-brand" />
-            Demo Data
-          </span>
         </div>
       </div>
 
@@ -69,7 +66,7 @@ export const Topbar: React.FC<TopbarProps> = ({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={t.searchPlaceholder}
-            aria-label="Search inspections"
+            aria-label={t.searchInspectionsAria}
             className="w-full h-10 pl-10 pr-3.5 rounded-[12px] bg-canvas border border-line text-[13.5px] text-ink placeholder:text-ink-muted focus:bg-surface focus:border-brand focus:ring-2 focus:ring-brand/15 outline-none transition"
           />
         </div>
@@ -78,7 +75,7 @@ export const Topbar: React.FC<TopbarProps> = ({
         <div
           className="inline-flex items-center h-10 px-1 rounded-[12px] bg-canvas border border-line"
           role="group"
-          aria-label="Select language"
+          aria-label={t.selectLanguageAria}
         >
           <Globe className="w-3.5 h-3.5 text-ink-secondary ml-2 mr-1 hidden sm:block" />
           <button
@@ -115,7 +112,7 @@ export const Topbar: React.FC<TopbarProps> = ({
               setNotifOpen((prev) => !prev);
               if (!notifOpen) setUnreadCount(0);
             }}
-            aria-label="Notifications"
+            aria-label={t.notificationsAria}
             className="relative w-10 h-10 rounded-[12px] bg-canvas border border-line flex items-center justify-center text-ink-secondary hover:text-ink hover:border-neutral-300 transition-colors"
           >
             <Bell className="w-[18px] h-[18px]" strokeWidth={1.9} />
@@ -127,22 +124,21 @@ export const Topbar: React.FC<TopbarProps> = ({
           {notifOpen && (
             <div className="absolute right-0 mt-2 w-[320px] rounded-[16px] bg-surface border border-line shadow-elevated overflow-hidden z-40">
               <div className="px-4 py-3 border-b border-line-subtle flex items-center justify-between">
-                <span className="text-[13.5px] font-semibold text-ink">Notifications</span>
-                <span className="text-[11px] font-medium text-brand bg-brand-light px-2 py-0.5 rounded-pill">
-                  Demo
-                </span>
+                <span className="text-[13.5px] font-semibold text-ink">{t.notifications}</span>
               </div>
               <div className="divide-y divide-line-subtle">
                 {DEMO_NOTIFICATIONS.map((item) => (
                   <div key={item.id} className="px-4 py-3 hover:bg-canvas/70 transition-colors">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-[13px] font-semibold text-ink">{item.title}</p>
+                      <p className="text-[13px] font-semibold text-ink">
+                        {localizeTerm(item.title, language)}
+                      </p>
                       <span className="text-[11px] text-ink-muted whitespace-nowrap">
-                        {item.time}
+                        {localizeTerm(item.time, language)}
                       </span>
                     </div>
                     <p className="text-[12.5px] text-ink-secondary mt-0.5 leading-snug">
-                      {item.detail}
+                      {localizeTerm(item.detail, language)}
                     </p>
                   </div>
                 ))}
@@ -161,7 +157,7 @@ export const Topbar: React.FC<TopbarProps> = ({
               {user?.name || 'Rohan Sharma'}
             </span>
             <span className="text-[11.5px] text-ink-secondary truncate max-w-[130px]">
-              {user?.role || 'Field Inspector'}
+              {localizeTerm(user?.role || 'Field Inspector', language)}
             </span>
           </div>
         </div>

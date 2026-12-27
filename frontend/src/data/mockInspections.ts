@@ -176,7 +176,7 @@ export const DEMO_NOTIFICATIONS = [
   },
   {
     id: 'n3',
-    title: 'Demo report ready',
+    title: 'Inspection report ready',
     detail: 'Printable inspection packet prepared for INS-2026-0417.',
     time: '3h ago',
     unread: false,
