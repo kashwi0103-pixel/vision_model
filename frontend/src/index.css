@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-brand: #ff5c00;
+    --color-brand-hover: #e65100;
+    --color-brand-light: #fff2ea;
+    --color-canvas: #f7f8fa;
+    --color-surface: #ffffff;
+    --color-ink: #171717;
+    --color-ink-secondary: #707070;
+    --color-line: #e8e8e8;
+  }
+
+  html,
+  body {
+    height: 100%;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: 'Poppins', 'Inter', system-ui, sans-serif;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #ff5c00;
+    outline-offset: 2px;
+  }
+}
+
+/* Subtle refined scrollbars for desktop workspace panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d9dce1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #b8bec8;
+}
