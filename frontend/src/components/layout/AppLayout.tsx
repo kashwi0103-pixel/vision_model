@@ -14,9 +14,10 @@ export const AppLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { pathname } = useLocation();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const resolveTitle = () => {
+    if (pathname==='/effort') return language==='hi'?'प्रयास जाँच':'Effort Check';
     if (pathname.startsWith('/inspections/new')) return t.newInspection;
     if (pathname.startsWith('/assistant')) return t.aiAssistant;
     if (pathname.startsWith('/history')) return t.history;

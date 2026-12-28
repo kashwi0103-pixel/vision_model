@@ -1,3 +1,4 @@
+import { EvidenceReasons } from './EffortPage';
 import { CueLine, CueSummary, SharePanel } from '../components/ReviewTools';
 import { useInspections, reviewState, type RecordItem } from '../context/InspectionContext';
 import { useState,useEffect,useRef } from 'react';
@@ -19,7 +20,10 @@ const reviewed=(r:RecordItem)=>reviewState(r)==='completed';
 
 function Entry({job,review,reload}:{job:RecordItem;review:boolean;reload:()=>void}){
   const {user}=useAuth();
-  const {t}=useLanguage();
+  const {t,language}=useLanguage();
+  const [checked,acknowledge]=useState(false);
+  const verify=job.effort?.reasons.some(reason=>['repeat','quality','qwen'].includes(reason));
+  const blocked=job.effort?.reasons.some(reason=>['photo','part','region','result','failed'].includes(reason));
   const [author,setAuthor]=useState(user?.name||'');
   const [text,setText]=useState('');
   const [decision,decide]=useState('follow_up');
@@ -68,9 +72,9 @@ function Entry({job,review,reload}:{job:RecordItem;review:boolean;reload:()=>voi
         const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(audio);
       }):undefined;
       const res=await requestApi(api+'/notes',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({job_id:job.job_id,author,text,kind:review?'review':'note',decision:review?decision:'',audio:data,mime:audio?.type})});
+        body:JSON.stringify({job_id:job.job_id,evidence_checked:!!(verify&&checked),author,text,kind:review?'review':'note',decision:review?decision:'',audio:data,mime:audio?.type})});
       if(!res.ok)throw Error();
-      setAudio(null);setText('');setMessage(t.msgSavedLocally);reload();
+      acknowledge(false);setAudio(null);setText('');setMessage(t.msgSavedLocally);reload();
     }catch{setMessage(t.msgCouldNotSave)}
     finally{setWorking(false)}
   }
@@ -78,20 +82,24 @@ function Entry({job,review,reload}:{job:RecordItem;review:boolean;reload:()=>voi
     <h2 className="font-bold">{review?t.addReviewHeading:t.addFieldNoteHeading}</h2>
     <p className={muted}>{review?t.addReviewDesc:t.addFieldNoteDesc}</p>
     <label className="block text-sm font-medium">{t.yourNameLabel}<input className={field+' mt-1'} maxLength={80} value={author} readOnly={!user?.isDemo} onChange={e=>setAuthor(e.target.value)}/></label>
-    {review?<label className="block text-sm font-medium">{t.reviewDecisionLabel}<select className={field+' mt-1'} value={decision} onChange={e=>decide(e.target.value)}><option value="follow_up">{t.decisionFollowUp}</option><option value="retake">{t.decisionRetake}</option><option value="reviewed">{t.decisionReviewed}</option></select></label>:
+    {review?<label className="block text-sm font-medium">{t.reviewDecisionLabel}<select className={field+' mt-1'} value={decision} onChange={e=>decide(e.target.value)}><option value="follow_up">{t.decisionFollowUp}</option><option value="retake">{t.decisionRetake}</option><option value="reviewed" disabled={blocked}>{t.decisionReviewed}</option></select></label>:
     <div className="flex flex-wrap gap-2 items-center">
       {url?<><audio className="max-w-full" controls src={url}/><Button type="button" variant="outline" onClick={()=>setAudio(null)}>{t.discard}</Button></>:
       <Button type="button" variant={recording?'secondary':'soft'} disabled={working} onClick={recording?stop:record} leftIcon={recording?<Square size={15}/>:<Mic size={16}/>}>{recording?t.stopRecording:t.recordVoiceNote}</Button>}
     </div>}
+    {review&&verify&&decision==='reviewed'&&<label className="flex gap-2 items-start text-sm">
+      <input className="mt-1 accent-orange-600" type="checkbox" checked={checked} onChange={e=>acknowledge(e.target.checked)}/>
+      {language==='hi'?'मैंने चिह्नित साक्ष्य जाँचे और कारण नीचे लिखा है।':'I checked the flagged evidence and explained my decision below.'}
+    </label>}
     <textarea aria-label={t.observationsAria} className={field} rows={3} maxLength={2000} placeholder={review?t.reviewPlaceholder:t.notePlaceholder} value={text} onChange={e=>setText(e.target.value)}/>
-    <Button type="button" isLoading={working} disabled={recording||!author.trim()||(!text.trim()&&!audio)} onClick={save}>{review?t.saveReview:t.saveNote}</Button>
+    <Button type="button" isLoading={working} disabled={!!(review&&decision==='reviewed'&&(blocked||(verify&&!checked)))||recording||!author.trim()||(!text.trim()&&!audio)} onClick={save}>{review?t.saveReview:t.saveNote}</Button>
     <p role="status" className={muted}>{message}</p>
   </section>
 }
 
 function Detail({item,path,reload}:{item:RecordItem;path:string;reload:()=>void}){
   const {language,t}=useLanguage();
-  const result=item.result;
+  const result=item.effort?.reasons.includes('result') ? null : item.result;
   const [overlay,show]=useState(true);
   const [loaded,ready]=useState(false);
   const [failed,fail]=useState(false);
@@ -105,7 +113,15 @@ function Detail({item,path,reload}:{item:RecordItem;path:string;reload:()=>void}
         <h2 className="mt-1 font-display font-bold text-xl">{localizeTerm(item.part,language)} {t.recordsInspectionSuffix}</h2><p className={muted}>{localizeDateTime(item.created,language)}</p></div>
         <Button type="button" variant="outline" className="print:hidden" leftIcon={<Printer size={16}/>} disabled={!loaded||!result} onClick={()=>window.print()}>{t.printSavePdf}</Button>
       </div>
-      {!result?<p role="status">{item.error||localizeTerm(item.state,language)}</p>:<>
+      {item.effort?.flag&&<div className="rounded-xl bg-amber-50 p-4 text-amber-950 space-y-2">
+        <Link className="font-semibold text-sm print:hidden" to="/effort">{language==='hi'?'प्रयास जाँच':'Effort Check'} ↗</Link>
+        <EvidenceReasons item={item}/>
+      </div>}
+      {!result?<><p role="status">{item.error||localizeTerm(item.state,language)}</p>
+        {item.effort?.flag&&<div className="space-y-3">
+          {!item.effort.reasons.includes('photo')&&<img src={api+'/evidence/'+item.evidence_id} alt={t.savedEvidenceAlt} className="max-h-72 max-w-full"/>}
+          <Link to="/inspections/new" className="text-brand font-semibold">{t.newInspection}</Link>
+        </div>}</>:<>
       <div className="rounded-xl bg-brand-light p-4 text-orange-950 flex items-center justify-between gap-2 flex-wrap"><strong>{reviewed(item)?t.recordsReviewedTag:reviewState(item)==='retake_required'?t.statusNeedsRecapture:localizeTerm(result.status,language)}</strong><span className="text-sm">{localizeTerm(result.next_capture.action,language)} · {localizeTerm(result.next_capture.reason,language)}</span></div>
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr] items-start">
         <div className="min-w-0">
@@ -134,13 +150,13 @@ function Detail({item,path,reload}:{item:RecordItem;path:string;reload:()=>void}
       <SharePanel item={item} reload={reload}/>
       </>}
     </article>
-    {result&&editor&&<Entry job={item} review={review} reload={reload}/>}
+    {(result||(review&&item.effort?.flag))&&editor&&<Entry job={item} review={review} reload={reload}/>}
     <section className={card+' print:border-0 print:shadow-none print:p-0'}>
       <h2 className="font-semibold">{t.notesHistoryHeading}</h2>
       {!item.notes.length&&<p className={muted+' mt-2'}>{t.noNotesRecorded}</p>}
       {item.notes.map(n=><div key={n.id} className="border-t border-line mt-3 pt-3 break-words break-inside-avoid">
         <strong>{n.kind==='review'?localizeTerm(n.decision,language):t.fieldNoteLabel} · {n.author}{n.expert && (language==='hi'?' · विशेषज्ञ':' · Assigned expert')}</strong>
-        <p className={muted}>{localizeDateTime(n.created,language)}</p><p className="whitespace-pre-wrap mt-2">{n.text}</p>
+        <p className={muted}>{localizeDateTime(n.created,language)}</p>{n.evidence_checked&&<p className={muted}>{language==='hi'?'चिह्नित साक्ष्य जाँचे गए।':'Flagged evidence checked.'}</p>}<p className="whitespace-pre-wrap mt-2">{n.text}</p>
         {n.mime&&<><audio controls preload="none" className="mt-2 max-w-full print:hidden" src={api+'/audio/'+n.id}/><span className="hidden print:block">{t.localAudioAttachment} {n.id}</span></>}
       </div>)}
     </section>
@@ -162,7 +178,7 @@ export function RecordsPage(){
     '/assistant':t.recordsTitleAssistant,
     '/history':t.recordsTitleHistory,
   };
-  const list=records.filter(r=>(path==='/history'||r.state==='COMPLETED')&&
+  const list=records.filter(r=>(path==='/history'||r.state==='COMPLETED'||(path==='/expert-review'&&r.effort?.flag))&&
     (filter==='all'||(filter==='shared'?r.shared_with_me:filter==='reviewed'?reviewed(r):filter==='retake'?reviewState(r)==='retake_required':filter==='pending'?reviewState(r)==='pending_review':r.mode===filter))&&
     [r.job_id,r.evidence_id,r.inspector,localizeTerm(r.part,language),localizeTerm(r.result?.status||r.state,language),r.mode].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const selected=list.find(r=>r.job_id===id)||(!id||search||filter!=='all'?list[0]:undefined);

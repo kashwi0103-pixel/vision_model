@@ -21,7 +21,7 @@ from PIL import Image
 from pydantic import BaseModel, Field, StrictFloat
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from backend import accounts
+from backend import accounts, effort
 from local_vision.adapter import Localizer
 from local_vision.cues import CueReader
 from local_vision.validation import validate
@@ -168,6 +168,7 @@ class NoteRequest(BaseModel):
     author: str = Field(min_length=1, max_length=80)
     text: str = Field("", max_length=2000)
     kind: str
+    evidence_checked: bool = Field(False, strict=True)
     decision: str = ""
     audio: str | None = Field(None, max_length=5_600_000)
     mime: str | None = None
@@ -225,10 +226,15 @@ def create_job(req: JobRequest, user=Depends(accounts.current)):
             raise HTTPException(422, "Confirm the model and region. Use a JPEG or PNG up to 10 MiB and 20 MP. Select at least 32 pixels on both sides and an aspect ratio up to 4:1.")
         job_id, evidence_id = uuid.uuid4().hex, uuid.uuid4().hex
         job = dict(job_id=job_id, evidence_id=evidence_id, mode="real", qwen_requested=req.qwen,
-                   owner_id=user["id"], inspector=user["name"], part=part, roi=roi,
+                   owner_id=user["id"], inspector=user["name"], part=part, roi=roi, confirmed=req.confirmed,
                    pack="Local review", created=now(), state="QUEUED",
                    stage="Queued", result=None, error=None)
         image.save(IMAGES / f"{evidence_id}.png", compress_level=1)
+        with closing(db()) as con:
+            prior = con.execute(f"""SELECT body FROM jobs WHERE {OWNER}=? AND
+                json_extract(body,'$.part')=? AND json_extract(body,'$.state')='COMPLETED'
+                ORDER BY rowid DESC""", (user["id"], part))
+            job["repeated_capture"] = effort.repeated(job, IMAGES, (json.loads(row[0]) for row in prior))
         save_job(job)
         app.state.pool.submit(process, job.copy(), image, bounds)
         return job
@@ -291,6 +297,7 @@ def inspections(user=Depends(accounts.current)):
         by_job.setdefault(key, []).append(json.loads(body))
     for job in jobs:
         job["notes"] = by_job.get(job["job_id"], [])
+    effort.assess(jobs, IMAGES)
     return jobs
 
 
@@ -313,7 +320,10 @@ def add_note(req: NoteRequest, user=Depends(accounts.current)):
     shared = job.get("owner_id", accounts.GUEST) != user["id"]
     if shared and req.kind != "review":
         raise HTTPException(403, "Shared inspections allow written reviews only")
-    if job["state"] != "COMPLETED":
+    if job["state"] == "FAILED":
+        if req.kind != "review" or req.decision not in ("retake", "follow_up"):
+            raise HTTPException(409, "Failed analysis needs follow-up or retake")
+    elif job["state"] != "COMPLETED":
         raise HTTPException(409, "Wait until the inspection is complete")
     if req.kind == "note" and req.decision:
         raise HTTPException(400, "Only reviews may include decisions")
@@ -342,6 +352,7 @@ def add_note(req: NoteRequest, user=Depends(accounts.current)):
 
     note = {
         "id": note_id, "author": user["name"] if not user["isDemo"] else req.author.strip(),
+        "evidence_checked": req.evidence_checked and req.kind == "review" and req.decision == "reviewed",
         "expert": shared, "created": now(),
         "kind": req.kind, "decision": req.decision, "text": req.text.strip(), "mime": mime,
     }
@@ -373,7 +384,7 @@ app.mount("/assets", StaticFiles(directory=DIST / "assets", check_dir=False), na
 @app.get("/{path:path}", include_in_schema=False)
 def frontend(path: str):
     if path not in ("", "login", "signup", "dashboard", "inspections/new", "history",
-                    "reports", "assistant", "expert-review", "settings", "help"):
+                    "reports", "assistant", "effort", "expert-review", "settings", "help"):
         raise HTTPException(404, "Unknown route")
     if not (DIST / "index.html").is_file():
         raise HTTPException(503, "Build the frontend or start Vite on port 5173.")

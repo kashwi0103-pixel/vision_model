@@ -1,3 +1,4 @@
+import { EffortPage } from './pages/EffortPage';
 import { RecordsPage } from './pages/RecordsPage';
 import { InspectionPage } from './pages/InspectionPage';
 import React from 'react';
@@ -57,7 +58,8 @@ export const App: React.FC = () => {
 
                 {/* Workspace Routes */}
                 <Route path="/inspections/new" element={<InspectionPage />} />
-                <Route path="/history" element={<RecordsPage key="history" />} />
+                <Route path="/effort" element={<EffortPage />} />
+              <Route path="/history" element={<RecordsPage key="history" />} />
                 <Route path="/assistant" element={<RecordsPage key="assistant" />} />
                 <Route path="/reports" element={<RecordsPage key="reports" />} />
                 <Route path="/expert-review" element={<RecordsPage key="expert-review" />} />

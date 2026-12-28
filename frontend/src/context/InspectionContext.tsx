@@ -5,12 +5,16 @@ import { requestApi, visionBase } from '../services/api/visionBase';
 import type { RecordStatus } from '../types/inspection';
 
 type Box=[number,number,number,number];
-type Note={expert?:boolean;id:string;author:string;created:string;kind:string;decision:string;text:string;mime:string|null};
+type Note={evidence_checked?:boolean;expert?:boolean;id:string;author:string;created:string;kind:string;decision:string;text:string;mime:string|null};
 type Finding={qwen?:Cue;finding_id:string;label:string;bbox_original_normalized:Box;reference_ids:string[]};
-export type RecordItem={shared_with_me?:boolean;assigned_reviewer?:string|null;inspector?:string;job_id:string;evidence_id:string;part:string;pack:string;created:string;mode:string;state:string;error:string|null;notes:Note[];
+export type EffortStatus = 'processing'|'incomplete'|'retake'|'review'|'complete';
+export type Effort = {status:EffortStatus;flag:boolean;reasons:string[];acknowledged?:string[]};
+export type RecordItem={effort?:Effort|null;shared_with_me?:boolean;assigned_reviewer?:string|null;inspector?:string;job_id:string;evidence_id:string;part:string;pack:string;created:string;mode:string;state:string;error:string|null;notes:Note[];
  result:null|{qwen?:CueStatus;status:string;view:string;quality_reasons:string[];observability:string;pipeline_version:string;reference_bank_version:string|null;observations:Finding[];next_capture:{reason:string;action:string}}};
 
 export function reviewState(item: RecordItem): RecordStatus {
+  if (item.effort?.status==='retake') return 'retake_required';
+  if (item.effort?.flag) return 'pending_review';
   if (!item.result) return 'draft';
   const reviews = item.notes.filter(note => note.kind === 'review');
   const latest = reviews[reviews.length - 1];

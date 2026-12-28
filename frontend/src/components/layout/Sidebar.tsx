@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
+  ClipboardList,
   ClipboardPlus,
   Mic,
   History,
@@ -44,6 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { to: '/assistant', label: t.aiAssistant, icon: Mic },
     { to: '/history', label: t.history, icon: History },
     { to: '/reports', label: t.reports, icon: FileText },
+    { to: '/effort', label: language==='hi'?'प्रयास जाँच':'Effort Check', icon: ClipboardList },
     { to: '/expert-review', label: t.expertReview, icon: UserCheck, badge: '' },
   ];
 

@@ -4,6 +4,19 @@ FastAPI serves the React app and runs DINOv2 on CUDA or CPU. Choose a part, uplo
 
 **The three boxes are proposed review locations.** Even an undamaged surface gets suggestions. A human must confirm damage. The local path uses the V15 experimental ranker by default. Set `VISION_POLICY=V14` before starting for the earlier ranking policy. On the final step, **Check all three locations with Qwen** is enabled if the required files are present. This adds a separate visual interpretation to each location. Qwen may mistake glare for damage. It cannot approve a vehicle, move a box or overrule the reviewer. There is no approved healthy reference bank.
 
+### Effort Check
+
+Open **Effort Check** at `/effort`. This pilot checks the documentation of a single part per job. It cannot establish intent, hours worked, physical presence or whether a whole vehicle was inspected. No approved whole-vehicle checklist was supplied.
+
+- Processing jobs stay separate. A retake decision takes priority. Missing or unreadable evidence, invalid part or region, failed analysis or inconsistent output make a case incomplete.
+- The saved upright photo must open. Its region follows the upload limits of 32 pixels per side and a maximum 4:1 aspect ratio. The current DINOv2 workflow returns three locations inside that region. Earlier jobs that passed the same confirmation gate may lack the stored confirmation field.
+- A later submission with identical decoded pixels, same account, part and pixel region gets a repeat flag. Failed attempts are skipped. New jobs retain the repeat indicator when shared. Historical comparisons use authorized records only. Re-encoded crops or other edits can escape exact matching.
+- Use **Review** to follow up or request a retake. For repeat submissions, quality warnings or an unsuccessful requested Qwen check, explicitly acknowledge the issue and explain it in a written review. A missing file or invalid result remains flagged even after a review. Skipping optional Qwen is allowed.
+- The latest written review controls the decision. Owners and assigned reviewers can record decisions. Field notes cannot close the review. New captures are separate jobs and retain the earlier case history.
+- Completion rate is the number of complete records divided by all real records outside the queue and running states. This includes failed jobs and excludes samples. No rate is displayed when the denominator is zero.
+
+Run `python -m backend.check_effort PATH_TO_REAL_PHOTO` after building the frontend with the model environment active. This check uses a temporary database and real inference.
+
 ### Two-account review
 
 1. The reviewer creates an **Expert Reviewer** account on the same server. They copy their reviewer code from **Settings** and give it directly to the inspector.
