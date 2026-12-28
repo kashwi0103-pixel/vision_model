@@ -14,6 +14,8 @@ interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
   loading: boolean;
+  autoDemo: boolean;
+  unavailable: boolean;
   options: {demo:boolean; registration:boolean; invite:boolean};
   loginDemo: () => Promise<void>;
   loginWithEmail: (email: string, password: string, remember: boolean) => Promise<void>;
@@ -26,6 +28,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [options,setOptions] = useState({demo:false,registration:false,invite:false});
+  const [unavailable,setUnavailable] = useState(false);
+  const autoEnabled = import.meta.env.VITE_AUTO_DEMO !== 'false';
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -37,15 +41,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     window.addEventListener('session-expired', expire);
     window.addEventListener('storage', sync);
     const signal = AbortSignal.timeout(8000);
-    Promise.all([
-      requestApi(visionBase + '/auth/me', {signal}).then(r=>r.ok ? r.json() : null),
-      requestApi(visionBase + '/auth/options', {signal}).then(r=>r.ok ? r.json() : null),
-    ]).then(([profile,config]) => {
-        if (!active) return;
-        if (config) setOptions(config);
-        setUser(profile);
-      })
-      .catch(() => { if (active) setUser(null); })
+    async function start() {
+      const [session, settings] = await Promise.all([
+        requestApi(visionBase + '/auth/me', {signal}),
+        requestApi(visionBase + '/auth/options', {signal}),
+      ]);
+      if (!settings.ok || (!session.ok && session.status !== 401)) throw Error();
+      const config = await settings.json();
+      if (!active) return;
+      setOptions(config);
+      let profile = session.ok ? await session.json() : null;
+      if (session.status === 401 && config.demo && autoEnabled) {
+        const demo = await requestApi(visionBase + '/auth/demo', {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:'{}', signal,
+        });
+        if (!demo.ok) throw Error();
+        profile = await demo.json();
+      }
+      if (active) setUser(profile);
+    }
+    start().catch(() => { if (active) setUnavailable(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => {
       active = false;
@@ -69,7 +84,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }
 
   return <AuthContext.Provider value={{
-    user, loading, options, isAuthenticated: Boolean(user),
+    user, loading, options, unavailable, autoDemo: autoEnabled && options.demo, isAuthenticated: Boolean(user),
     loginDemo: () => change('demo'),
     loginWithEmail: (email, password, remember) => change('login', {email, password, remember}),
     signup: (name, email, role, password, invite) => change('signup', {name, email, role, password, invite}),

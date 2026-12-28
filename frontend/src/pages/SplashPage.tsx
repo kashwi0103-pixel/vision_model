@@ -1,34 +1,10 @@
-import React, { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { Logo } from '../components/brand/Logo';
 import { useLanguage } from '../context/LanguageContext';
 
-export const SPLASH_SEEN_KEY = 'autocheck_pro_splash_seen';
-
-export const SplashPage: React.FC = () => {
-  const navigate = useNavigate();
+export const SplashPage: React.FC<{onSkip: () => void}> = ({onSkip}) => {
   const { t } = useLanguage();
-
-  useEffect(() => {
-    const alreadySeen = window.sessionStorage.getItem(SPLASH_SEEN_KEY) === 'true';
-    if (alreadySeen) {
-      navigate('/login', { replace: true });
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      window.sessionStorage.setItem(SPLASH_SEEN_KEY, 'true');
-      navigate('/login', { replace: true });
-    }, 2200);
-
-    return () => window.clearTimeout(timer);
-  }, [navigate]);
-
-  const handleSkip = () => {
-    window.sessionStorage.setItem(SPLASH_SEEN_KEY, 'true');
-    navigate('/login', { replace: true });
-  };
 
   return (
     <main className="relative min-h-screen w-full bg-brand flex flex-col items-center justify-center overflow-hidden px-6">
@@ -74,7 +50,7 @@ export const SplashPage: React.FC = () => {
 
       <button
         type="button"
-        onClick={handleSkip}
+        onClick={onSkip}
         className="absolute bottom-8 right-8 text-[13px] font-medium text-white/80 hover:text-white transition-colors px-3 py-1.5 rounded-[10px] hover:bg-white/10"
       >
         {t.skipIntro}

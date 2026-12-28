@@ -34,7 +34,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapse,
   onCloseMobile,
 }) => {
-  const { logout } = useAuth();
+  const { logout, user, autoDemo } = useAuth();
   const { t, language } = useLanguage();
   const {showToast} = useToast();
   const navigate = useNavigate();
@@ -207,8 +207,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </nav>
 
-      {/* Logout footer */}
-      <div className="p-3 border-t border-line-subtle shrink-0">
+      {!(autoDemo && user?.isDemo) && <div className="p-3 border-t border-line-subtle shrink-0">
         <button
           type="button"
           onClick={handleLogout}
@@ -221,7 +220,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <LogOut className="w-[19px] h-[19px] shrink-0" strokeWidth={1.85} />
           {!isCompact && <span>{t.logout}</span>}
         </button>
-      </div>
+      </div>}
     </div>
   );
 
