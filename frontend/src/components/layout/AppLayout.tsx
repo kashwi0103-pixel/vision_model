@@ -7,6 +7,7 @@ import { useLanguage } from '../../context/LanguageContext';
 
 export interface LayoutOutletContext {
   searchQuery: string;
+  setSearchQuery: (query: string) => void;
 }
 
 export const AppLayout: React.FC = () => {
@@ -46,7 +47,7 @@ export const AppLayout: React.FC = () => {
           onOpenMobileNav={() => setMobileOpen(true)}
         />
         <main className="flex-1 w-full p-5 lg:p-7 xl:p-8 max-w-[1640px] mx-auto">
-          <Outlet context={{ searchQuery } satisfies LayoutOutletContext} />
+          <Outlet context={{ searchQuery, setSearchQuery } satisfies LayoutOutletContext} />
         </main>
       </div>
     </div>

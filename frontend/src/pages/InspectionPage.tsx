@@ -2,7 +2,7 @@ import { CueLine, CueSummary, type Cue, type CueStatus } from '../components/Rev
 import { useAuth } from '../context/AuthContext';
 import { useInspections } from '../context/InspectionContext';
 import { requestApi, visionBase as api } from '../services/api/visionBase';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Aperture, ArrowLeft, ArrowRight, Check, ImagePlus, Scan, RotateCcw } from 'lucide-react';
 import { Button } from '../components/ui/Button';
@@ -30,7 +30,8 @@ export function InspectionPage(){
   const [health,setHealth]=useState<Health|null>(null);
   const [image,setImage]=useState('');
   const [fileName,setFileName]=useState('');
-  const [part,setPart]=useState('side_panel');
+  const [params]=useSearchParams();
+  const [part,setPart]=useState(()=>params.get('part')==='front_mudguard'?'front_mudguard':'side_panel');
   const [roi,setRoi]=useState<Box|null>(null);
   const [confirmed,confirm]=useState(false);
   const [job,setJob]=useState<Job|null>(null);
