@@ -2,6 +2,8 @@
 import hashlib
 import hmac
 import re
+import os
+from urllib.parse import urlsplit
 import secrets
 import sqlite3
 import time
@@ -13,6 +15,18 @@ from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/auth")
 GUEST = "guest"
+ORIGIN = os.getenv("AUTOCHECK_ORIGIN", "").strip().rstrip("/")
+HOST = urlsplit(ORIGIN).hostname
+if ORIGIN and (not HOST or ORIGIN != f"https://{HOST}" or "*" in ORIGIN):
+    raise RuntimeError("AUTOCHECK_ORIGIN must be an exact HTTPS origin without a path or port")
+INVITE = os.getenv("AUTOCHECK_REGISTRATION_CODE", "")
+if ORIGIN and INVITE and not 16 <= len(INVITE) <= 256:
+    raise RuntimeError("Registration codes must be 16 to 256 characters")
+
+
+@router.get("/options")
+def options():
+    return dict(demo=not ORIGIN, registration=not ORIGIN or bool(INVITE), invite=bool(ORIGIN))
 
 
 def initialize(con):
@@ -29,6 +43,7 @@ class Login(BaseModel):
 
 
 class Registration(Login):
+    invite: str = Field("", max_length=256)
     name: str = Field(min_length=2, max_length=80)
     role: Literal["Field Inspector", "Expert Reviewer", "Hub Supervisor"]
 
@@ -38,6 +53,8 @@ def derive(password, salt):
 
 
 def cookie(request):
+    if ORIGIN:
+        return "__Host-autocheck"
     return f"autocheck_session_{request.url.port or 80}"
 
 
@@ -68,7 +85,7 @@ def start(con, request, response, uid, remember=False):
     ttl = 30*86400 if remember else 12*3600
     con.execute("INSERT INTO sessions VALUES (?,?,?)", (fingerprint(token), uid, int(time.time())+ttl))
     response.set_cookie(cookie(request), token, httponly=True, samesite="strict",
-                        max_age=ttl if remember else None, secure=request.url.scheme == "https")
+                        max_age=ttl if remember else None, secure=bool(ORIGIN) or request.url.scheme == "https")
     return profile(con, uid)
 
 
@@ -78,13 +95,15 @@ def current(request: Request):
     with closing(request.app.state.db()) as con:
         row = con.execute("SELECT user_id FROM sessions WHERE token_hash=? AND expires>?",
                           (fingerprint(token), time.time())).fetchone()
-        if not row:
+        if not row or (ORIGIN and row[0] == GUEST):
             raise HTTPException(401, "Sign in again")
         return profile(con, row[0])
 
 
 @router.post("/signup", status_code=201)
 def signup(data: Registration, request: Request, response: Response):
+    if ORIGIN and (not INVITE or not hmac.compare_digest(INVITE.encode(), data.invite.encode())):
+        raise HTTPException(403, "Registration is restricted")
     email, name = data.email.strip().casefold(), data.name.strip()
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email) or len(name) < 2:
         raise HTTPException(422, "Check the name and email")
@@ -110,6 +129,8 @@ def login(data: Login, request: Request, response: Response):
 
 @router.post("/demo")
 def demo(request: Request, response: Response):
+    if ORIGIN:
+        raise HTTPException(403, "Demo disabled")
     with closing(request.app.state.db()) as con, con:
         return start(con, request, response, GUEST)
 
@@ -118,5 +139,5 @@ def demo(request: Request, response: Response):
 def logout(request: Request, response: Response):
     with closing(request.app.state.db()) as con, con:
         revoke(con, request)
-    response.delete_cookie(cookie(request))
+    response.delete_cookie(cookie(request), secure=bool(ORIGIN), httponly=True, samesite="strict")
     return {"signed_out": True}

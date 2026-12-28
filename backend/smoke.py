@@ -31,6 +31,7 @@ def smoke(photo):
             for part,roi in [('side_panel',[.125,.125,.875,.875]),('front_mudguard',[0,0,1,1])]:
                 payload = dict(mode='real',localizer=health.json()['localizer'],part=part,
                                save=True,confirmed=True,roi=roi,inspector='Integration test',
+                               qwen=part=='side_panel' and health.json()['qwen'],
                                image=base64.b64encode(photo.read_bytes()).decode())
                 for bad in [dict(mode='synthetic'),dict(confirmed=False),dict(save=False),
                             dict(roi=[0,0,0,1]),dict(localizer='other'),dict(image='bad')]:
@@ -38,7 +39,7 @@ def smoke(photo):
                 r=client.post('/vision/jobs',json=payload)
                 assert r.status_code==202,r.text
                 job=r.json()
-                limit=time.monotonic()+120
+                limit=time.monotonic()+600
                 while job['state'] in ('RUNNING','QUEUED'):
                     assert time.monotonic()<limit
                     time.sleep(.2)
@@ -48,6 +49,11 @@ def smoke(photo):
                 assert result['pipeline_version']==payload['localizer']
                 assert result['decision'] is None and result['human_review_required']
                 assert len(result['observations'])==3
+                if payload['qwen']:
+                    assert result['qwen']['state']=='completed', result
+                    print('Qwen', [o['qwen'] for o in result['observations']],flush=True)
+                else:
+                    assert 'qwen' not in result
                 for obs in result['observations']:
                     x,y,r,b=obs['bbox_original_normalized']
                     assert roi[0]-.01<=x<r<=roi[2]+.01 and roi[1]-.01<=y<b<=roi[3]+.01
@@ -82,6 +88,36 @@ def smoke(photo):
             assert client.post('/auth/login', json=credentials).json()['id'] == uid
             assert client.get('/vision/jobs/' + job['job_id']).json()['result'] == result
             print('Login and archive isolation OK', flush=True)
+            path = '/vision/jobs/' + job['job_id']
+            assign = path + '/reviewer'
+            media = '/vision/evidence/' + job['evidence_id']
+            # A second cookie jar shares the running application without restarting the GPU.
+            from contextlib import closing
+            with closing(TestClient(app, base_url="http://127.0.0.1:8766")) as expert:
+                expert_data = registration | dict(name='Test reviewer', role='Expert Reviewer',
+                                                  email='review@example.invalid')
+                reviewer = expert.post('/auth/signup', json=expert_data).json()
+                assert expert.get(path).status_code == 404
+                assert expert.get(media).status_code == 404
+                assert expert.get('/vision/inspections').json()==[]
+                assert client.post(assign,json=dict(reviewer_id=uid)).status_code == 422
+                assert client.post(assign,json=dict(reviewer_id=reviewer['id'])).status_code == 200
+                assert expert.post(assign,json=dict(reviewer_id=None)).status_code == 404
+                assert expert.get(path).status_code == 200
+                assert expert.get(media).status_code == 200
+                inbox=expert.get('/vision/inspections').json()
+                assert len(inbox)==1 and inbox[0]['shared_with_me']
+                assert expert.post('/vision/notes', json=note).status_code==403
+                assert expert.post('/vision/notes', json=review).status_code==201
+                latest=client.get('/vision/inspections').json()
+                mine=next(r for r in latest if r['job_id']==job['job_id'])
+                assert mine['notes'][-1]['expert'] and mine['notes'][-1]['author']==expert_data['name']
+                assert client.post(assign,json=dict(reviewer_id=None)).status_code == 200
+                assert expert.get(path).status_code == 404
+                assert expert.get(media).status_code == 404
+                assert expert.post('/vision/notes',json=review).status_code==404
+                assert expert.get('/vision/inspections').json()==[]
+                print('Assignment, restricted review and revocation OK', flush=True)
 
 
 if __name__=='__main__':

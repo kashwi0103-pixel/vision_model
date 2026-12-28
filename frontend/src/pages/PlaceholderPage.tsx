@@ -1,3 +1,4 @@
+import { ReviewerCode } from '../components/ReviewTools';
 import React, {useEffect, useState} from 'react';
 import { requestApi, visionBase } from '../services/api/visionBase';
 import { useInspections } from '../context/InspectionContext';
@@ -26,7 +27,7 @@ export const PlaceholderPage: React.FC<WorkspaceInfoPageProps> = ({ kind }) => {
       const res = await requestApi(visionBase + '/health', {signal:AbortSignal.timeout(5000)});
       if (!res.ok) throw Error();
       const health = await res.json();
-      setStatus([health.backend === 'fastapi' && 'FastAPI', health.localizer].filter(Boolean).join(' · '));
+      setStatus([health.backend === 'fastapi' && 'FastAPI', health.localizer, health.device, health.qwen && "Qwen3-VL"].filter(Boolean).join(' · '));
     } catch { setStatus(''); }
   }
   useEffect(() => { if (isSettings) void check(); }, [isSettings]);
@@ -55,6 +56,7 @@ export const PlaceholderPage: React.FC<WorkspaceInfoPageProps> = ({ kind }) => {
             {description}
           </p>
 
+          {isSettings && <ReviewerCode/>}
           {isSettings && (
             <div className="mt-5 p-4 rounded-[14px] bg-canvas border border-line flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">

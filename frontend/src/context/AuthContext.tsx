@@ -14,9 +14,10 @@ interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
   loading: boolean;
+  options: {demo:boolean; registration:boolean; invite:boolean};
   loginDemo: () => Promise<void>;
   loginWithEmail: (email: string, password: string, remember: boolean) => Promise<void>;
-  signup: (name: string, email: string, role: string, password: string) => Promise<void>;
+  signup: (name: string, email: string, role: string, password: string, invite: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -24,6 +25,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [options,setOptions] = useState({demo:false,registration:false,invite:false});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -34,9 +36,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     window.addEventListener('session-expired', expire);
     window.addEventListener('storage', sync);
-    requestApi(visionBase + '/auth/me', { signal: AbortSignal.timeout(8000) })
-      .then(r => r.ok ? r.json() : null)
-      .then(profile => { if (active) setUser(profile); })
+    const signal = AbortSignal.timeout(8000);
+    Promise.all([
+      requestApi(visionBase + '/auth/me', {signal}).then(r=>r.ok ? r.json() : null),
+      requestApi(visionBase + '/auth/options', {signal}).then(r=>r.ok ? r.json() : null),
+    ]).then(([profile,config]) => {
+        if (!active) return;
+        if (config) setOptions(config);
+        setUser(profile);
+      })
       .catch(() => { if (active) setUser(null); })
       .finally(() => { if (active) setLoading(false); });
     return () => {
@@ -61,10 +69,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }
 
   return <AuthContext.Provider value={{
-    user, loading, isAuthenticated: Boolean(user),
+    user, loading, options, isAuthenticated: Boolean(user),
     loginDemo: () => change('demo'),
     loginWithEmail: (email, password, remember) => change('login', {email, password, remember}),
-    signup: (name, email, role, password) => change('signup', {name, email, role, password}),
+    signup: (name, email, role, password, invite) => change('signup', {name, email, role, password, invite}),
     logout: () => change('logout'),
   }}>{children}</AuthContext.Provider>;
 };

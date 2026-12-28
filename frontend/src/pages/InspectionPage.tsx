@@ -1,3 +1,4 @@
+import { CueLine, CueSummary, type Cue, type CueStatus } from '../components/ReviewTools';
 import { useAuth } from '../context/AuthContext';
 import { useInspections } from '../context/InspectionContext';
 import { requestApi, visionBase as api } from '../services/api/visionBase';
@@ -10,10 +11,10 @@ import { localizeTerm } from '../i18n/translations';
 
 type Box = [number,number,number,number];
 type Step = 1 | 2 | 3;
-type Health = {localizer?:string};
+type Health = {localizer?:string;qwen?:boolean};
 type Job = {job_id:string; evidence_id:string; mode:string; state:string; stage:string; error:string|null; result:null|{
-  status:string; pipeline_version?:string; quality_reasons:string[]; next_capture:{action:string;reason:string};
-  observations:{finding_id:string;label:string;bbox_original_normalized:Box;reference_ids:string[]}[]
+  status:string; qwen?:CueStatus; pipeline_version?:string; quality_reasons:string[]; next_capture:{action:string;reason:string};
+  observations:{qwen?:Cue;finding_id:string;label:string;bbox_original_normalized:Box;reference_ids:string[]}[]
 }};
 
 const rect=([l,t,r,b]:Box)=>({left:l*100+'%',top:t*100+'%',width:(r-l)*100+'%',height:(b-t)*100+'%'});
@@ -25,6 +26,7 @@ export function InspectionPage(){
   const {user}=useAuth();
   const {reload}=useInspections();
   const [step,setStep]=useState<Step>(1);
+  const [qwen,setQwen]=useState(true);
   const [health,setHealth]=useState<Health|null>(null);
   const [image,setImage]=useState('');
   const [fileName,setFileName]=useState('');
@@ -101,7 +103,7 @@ export function InspectionPage(){
     if(!ready||busy||!confirmed||!roi||!image)return;
     setBusy(true);setJob(null);setError('');
     try{
-      const body={mode:'real',inspector:user?.name.slice(0,100),save:true,part,roi,confirmed,image:image.split(',')[1],localizer:health?.localizer};
+      const body={mode:'real',qwen:!!health?.qwen&&qwen,inspector:user?.name.slice(0,100),save:true,part,roi,confirmed,image:image.split(',')[1],localizer:health?.localizer};
       const response=await requestApi(api+'/vision/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
       let current:Job=await response.json();
       if(!response.ok)throw Error(current.error||t.errUploadFailed);
@@ -240,6 +242,10 @@ export function InspectionPage(){
         </div>
       </div>}
 
+      {!result&&health&&<label className="flex items-center gap-3 text-sm">
+        <input type="checkbox" className="accent-orange-600" checked={qwen&&!!health.qwen} disabled={busy||!health.qwen} onChange={e=>setQwen(e.target.checked)}/>
+        {health.qwen ? (language==='hi'?'Qwen से तीनों स्थान जाँचें। अतिरिक्त समय लगेगा।':'Check all three locations with Qwen. This takes extra time.') : (language==='hi'?'Qwen उपलब्ध नहीं है। केवल DINOv2 चलेगा।':'Qwen unavailable. DINOv2 only.')}
+      </label>}
       {!result&&<div className="flex items-start gap-3 rounded-xl bg-canvas border border-line-subtle p-4">
         <Scan className="text-brand shrink-0 mt-0.5" size={24} aria-hidden="true"/>
         <div className="space-y-1">
@@ -253,9 +259,9 @@ export function InspectionPage(){
       {result&&<div className="space-y-4">
         <div className="rounded-xl bg-brand-light p-4 text-orange-900"><strong>{localizeTerm(result.status,language)}</strong><p className="text-sm mt-1">{localizeTerm(result.next_capture.action,language)} · {localizeTerm(result.next_capture.reason,language)}</p></div>
         <div className="space-y-3">
-          {result.observations.map((o,i)=><div key={o.finding_id} className="text-sm border-b border-line pb-3 last:border-b-0 last:pb-0"><strong>{i+1}. {localizeTerm(o.label,language)}</strong><p className="text-ink-secondary">{t.unconfirmedExpertReview}</p>{o.reference_ids.length>0&&<p className="text-xs mt-1 break-words">{t.referencesLabel}: {o.reference_ids.join(', ')}</p>}</div>)}
+          {result.observations.map((o,i)=><div key={o.finding_id} className="text-sm border-b border-line pb-3 last:border-b-0 last:pb-0"><strong>{i+1}. {localizeTerm(o.label,language)}</strong><CueLine value={o.qwen}/><p className="text-ink-secondary">{t.unconfirmedExpertReview}</p>{o.reference_ids.length>0&&<p className="text-xs mt-1 break-words">{t.referencesLabel}: {o.reference_ids.join(', ')}</p>}</div>)}
         </div>
-        <p className="text-xs break-all text-ink-secondary">{result.pipeline_version && result.pipeline_version+' · '}{t.evidencePrefix} {job?.evidence_id}</p>
+        <CueSummary value={result.qwen}/><p className="text-xs break-all text-ink-secondary">{result.pipeline_version && result.pipeline_version+' · '}{t.evidencePrefix} {job?.evidence_id}</p>
       </div>}
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">

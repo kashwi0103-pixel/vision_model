@@ -23,8 +23,10 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 };
 
 function SignedOut({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, options } = useAuth();
+  const location = useLocation();
   if (loading) return null;
+  if (location.pathname === '/signup' && !options.registration) return <Navigate to="/login" replace />;
   return isAuthenticated ? <Navigate to="/dashboard" replace /> : <>{children}</>;
 }
 

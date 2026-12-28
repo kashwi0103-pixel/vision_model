@@ -22,7 +22,10 @@ class Localizer:
         from eval.review_v15 import init, propose
 
         torch.set_num_threads(2)
-        self.encoder = Encoder("cuda")
+        device = os.getenv("VISION_DEVICE") or ("cuda" if torch.cuda.is_available() else "cpu")
+        if device not in ("cpu", "cuda"):
+            raise ValueError("VISION_DEVICE must be cpu or cuda")
+        self.encoder = Encoder(device)
         self.models = init(self.encoder.device)
         self.propose = propose
 

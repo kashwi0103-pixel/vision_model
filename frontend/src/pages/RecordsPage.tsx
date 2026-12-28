@@ -1,3 +1,4 @@
+import { CueLine, CueSummary, SharePanel } from '../components/ReviewTools';
 import { useInspections, reviewState, type RecordItem } from '../context/InspectionContext';
 import { useState,useEffect,useRef } from 'react';
 import { Link,useLocation,useSearchParams } from 'react-router-dom';
@@ -76,7 +77,7 @@ function Entry({job,review,reload}:{job:RecordItem;review:boolean;reload:()=>voi
   return <section className={card+' space-y-3 print:hidden'}>
     <h2 className="font-bold">{review?t.addReviewHeading:t.addFieldNoteHeading}</h2>
     <p className={muted}>{review?t.addReviewDesc:t.addFieldNoteDesc}</p>
-    <label className="block text-sm font-medium">{t.yourNameLabel}<input className={field+' mt-1'} maxLength={80} value={author} onChange={e=>setAuthor(e.target.value)}/></label>
+    <label className="block text-sm font-medium">{t.yourNameLabel}<input className={field+' mt-1'} maxLength={80} value={author} readOnly={!user?.isDemo} onChange={e=>setAuthor(e.target.value)}/></label>
     {review?<label className="block text-sm font-medium">{t.reviewDecisionLabel}<select className={field+' mt-1'} value={decision} onChange={e=>decide(e.target.value)}><option value="follow_up">{t.decisionFollowUp}</option><option value="retake">{t.decisionRetake}</option><option value="reviewed">{t.decisionReviewed}</option></select></label>:
     <div className="flex flex-wrap gap-2 items-center">
       {url?<><audio className="max-w-full" controls src={url}/><Button type="button" variant="outline" onClick={()=>setAudio(null)}>{t.discard}</Button></>:
@@ -95,7 +96,7 @@ function Detail({item,path,reload}:{item:RecordItem;path:string;reload:()=>void}
   const [loaded,ready]=useState(false);
   const [failed,fail]=useState(false);
   const review=path==='/expert-review';
-  const editor=review||path==='/assistant';
+  const editor=review||(!item.shared_with_me&&path==='/assistant');
   const links=[['/reports',t.tabReport,FileText],['/expert-review',t.tabReview,ClipboardCheck],['/assistant',t.tabNotes,Mic]] as const;
   return <div className="space-y-4 min-w-0" id="inspection-report">
     <article className={card+' space-y-4 print:shadow-none print:border-0 print:p-0'}>
@@ -121,15 +122,16 @@ function Detail({item,path,reload}:{item:RecordItem;path:string;reload:()=>void}
           <div><h3 className="font-semibold">{t.visibilityLabel}</h3><p>{localizeTerm(result.observability,language)}</p><p className="text-ink-secondary">{result.quality_reasons.map(q=>localizeTerm(q,language)).join(' · ')}</p></div>
           <h3 className="font-semibold">{t.visualFindingsLabel}</h3>
           {!result.observations.length&&<p>{t.noLocalizedFinding}</p>}
-          {result.observations.map((o,i)=><div key={o.finding_id}><b>{i+1}. {localizeTerm(o.label,language)}</b><p>{t.unconfirmedPrefix} · {o.finding_id}</p>{o.reference_ids.length>0&&<p className="break-words text-ink-secondary">{t.referencesLabel}: {o.reference_ids.join(', ')}</p>}</div>)}
+          {result.observations.map((o,i)=><div key={o.finding_id}><b>{i+1}. {localizeTerm(o.label,language)}</b><CueLine value={o.qwen}/><p>{t.unconfirmedPrefix} · {o.finding_id}</p>{o.reference_ids.length>0&&<p className="break-words text-ink-secondary">{t.referencesLabel}: {o.reference_ids.join(', ')}</p>}</div>)}
         </div>
       </div>
       <div className="border-t border-line pt-3 text-xs leading-5 text-ink-secondary break-all">
         <p>{t.evidencePrefix} {item.evidence_id}</p><p>{t.jobLabel} {item.job_id}</p>
         <p>{item.pack} · {result.pipeline_version} · {result.reference_bank_version||t.noReferenceBank}</p>
-        <p>{t.reportDisclaimer}</p>
+        <CueSummary value={result.qwen}/><p>{t.reportDisclaimer}</p>
       </div>
-      <div className="flex flex-wrap gap-2 print:hidden">{links.map(([href,label,Icon])=><Link key={href} className={'inline-flex items-center gap-2 text-sm rounded-lg px-3 py-2 '+(href===path?'bg-ink text-white':'bg-canvas hover:bg-brand-light')} to={href+'?id='+item.job_id}><Icon size={16}/>{label}</Link>)}</div>
+      <div className="flex flex-wrap gap-2 print:hidden">{links.filter(([href])=>!item.shared_with_me||href!=='/assistant').map(([href,label,Icon])=><Link key={href} className={'inline-flex items-center gap-2 text-sm rounded-lg px-3 py-2 '+(href===path?'bg-ink text-white':'bg-canvas hover:bg-brand-light')} to={href+'?id='+item.job_id}><Icon size={16}/>{label}</Link>)}</div>
+      <SharePanel item={item} reload={reload}/>
       </>}
     </article>
     {result&&editor&&<Entry job={item} review={review} reload={reload}/>}
@@ -137,7 +139,7 @@ function Detail({item,path,reload}:{item:RecordItem;path:string;reload:()=>void}
       <h2 className="font-semibold">{t.notesHistoryHeading}</h2>
       {!item.notes.length&&<p className={muted+' mt-2'}>{t.noNotesRecorded}</p>}
       {item.notes.map(n=><div key={n.id} className="border-t border-line mt-3 pt-3 break-words break-inside-avoid">
-        <strong>{n.kind==='review'?localizeTerm(n.decision,language):t.fieldNoteLabel} · {n.author}</strong>
+        <strong>{n.kind==='review'?localizeTerm(n.decision,language):t.fieldNoteLabel} · {n.author}{n.expert && (language==='hi'?' · विशेषज्ञ':' · Assigned expert')}</strong>
         <p className={muted}>{localizeDateTime(n.created,language)}</p><p className="whitespace-pre-wrap mt-2">{n.text}</p>
         {n.mime&&<><audio controls preload="none" className="mt-2 max-w-full print:hidden" src={api+'/audio/'+n.id}/><span className="hidden print:block">{t.localAudioAttachment} {n.id}</span></>}
       </div>)}
@@ -161,7 +163,7 @@ export function RecordsPage(){
     '/history':t.recordsTitleHistory,
   };
   const list=records.filter(r=>(path==='/history'||r.state==='COMPLETED')&&
-    (filter==='all'||(filter==='reviewed'?reviewed(r):filter==='retake'?reviewState(r)==='retake_required':filter==='pending'?reviewState(r)==='pending_review':r.mode===filter))&&
+    (filter==='all'||(filter==='shared'?r.shared_with_me:filter==='reviewed'?reviewed(r):filter==='retake'?reviewState(r)==='retake_required':filter==='pending'?reviewState(r)==='pending_review':r.mode===filter))&&
     [r.job_id,r.evidence_id,r.inspector,localizeTerm(r.part,language),localizeTerm(r.result?.status||r.state,language),r.mode].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const selected=list.find(r=>r.job_id===id)||(!id||search||filter!=='all'?list[0]:undefined);
   return <div className="space-y-5">
@@ -175,10 +177,10 @@ export function RecordsPage(){
       <div className={card+' space-y-3 print:hidden'}>
         <div className="flex items-center justify-between"><strong>{t.recordsCountLabel(list.length)}</strong><button type="button" aria-label={t.refreshRecordsAria} onClick={reload}><RefreshCw size={16}/></button></div>
         <div className="flex items-center gap-2"><Search size={17}/><input className={field} placeholder={t.recordsSearchPlaceholder} value={search} onChange={e=>searchFor(e.target.value)}/></div>
-        <select aria-label={t.filterRecordsAria} className={field} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">{t.filterAll}</option><option value="pending">{t.filterPending}</option><option value="reviewed">{t.filterReviewed}</option><option value="retake">{t.statusNeedsRecapture}</option><option value="real">{t.filterReal}</option></select>
+        <select aria-label={t.filterRecordsAria} className={field} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">{t.filterAll}</option><option value="pending">{t.filterPending}</option><option value="reviewed">{t.filterReviewed}</option><option value="retake">{t.statusNeedsRecapture}</option><option value="shared">{language==='hi'?'मेरे साथ साझा':'Shared with me'}</option><option value="real">{t.filterReal}</option></select>
         <div className="space-y-2 max-h-[54vh] overflow-y-auto">
           {list.map(r=><Link key={r.job_id} to={path+'?id='+r.job_id} className={'block rounded-xl border p-3 text-sm '+(selected===r?'border-brand bg-brand-light':'border-line hover:bg-canvas')}>
-            <span className="flex items-center justify-between font-semibold">{localizeTerm(r.part,language)} · #{short(r)}<ArrowRight size={15}/></span>
+            <span className="flex items-center justify-between font-semibold">{localizeTerm(r.part,language)} · #{short(r)}{r.shared_with_me && (language==='hi'?' · साझा':' · Shared')}<ArrowRight size={15}/></span>
             <span className="text-xs text-ink-secondary">{localizeDateTime(r.created,language)} · {localizeTerm(r.mode,language)}</span>
             <p className="mt-2">{reviewed(r)?t.recordsReviewedTag:reviewState(r)==='retake_required'?t.statusNeedsRecapture:localizeTerm(r.result?.status||r.state,language)}</p>
           </Link>)}

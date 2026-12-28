@@ -12,7 +12,7 @@ import authTechnicianImg from '../assets/auth-technician.jpg';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const { loginWithEmail, loginDemo } = useAuth();
+  const { loginWithEmail, loginDemo, options } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const { showToast } = useToast();
 
@@ -161,7 +161,7 @@ export const LoginPage: React.FC = () => {
               {t.authWelcomeBack}
             </h1>
             <p className="mt-1.5 text-[14.5px] text-ink-secondary">
-              {t.authSignInDesc}
+              {options.demo ? t.authSignInDesc : (language==='hi'?'अपने खाते से लॉग इन करें।':'Sign in to your inspection workspace.')}
             </p>
           </div>
 
@@ -244,7 +244,7 @@ export const LoginPage: React.FC = () => {
                   {t.authLogIn}
                 </Button>
 
-                <div className="relative py-1">
+                {options.demo && <><div className="relative py-1">
                   <div className="absolute inset-0 flex items-center">
                     <div className="w-full border-t border-line" />
                   </div>
@@ -261,10 +261,10 @@ export const LoginPage: React.FC = () => {
                   disabled={busy} onClick={() => void signIn(true)}
                 >
                   {t.authQuickSignIn}
-                </Button>
+                </Button></>}
               </div>
             </form>
-          <p className="mt-7 text-center text-[14px] text-ink-secondary">
+          {options.registration && <p className="mt-7 text-center text-[14px] text-ink-secondary">
             {t.authNoAccount}{' '}
             <Link
               to="/signup"
@@ -272,7 +272,7 @@ export const LoginPage: React.FC = () => {
             >
               {t.authCreateAccount}
             </Link>
-          </p>
+          </p>}
 
           <p className="mt-6 text-center text-[12px] text-ink-muted leading-relaxed">
             {t.authFooterNote}

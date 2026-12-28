@@ -19,7 +19,8 @@ interface FormErrors {
 
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
-  const { signup } = useAuth();
+  const { signup, options } = useAuth();
+  const [invite,setInvite]=useState('');
   const { language, setLanguage, t } = useLanguage();
   const { showToast } = useToast();
 
@@ -57,12 +58,20 @@ export const SignupPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy || !validate()) return;
+    if (!options.registration || (options.invite && !invite)) {
+      showToast(language==='hi'?'पंजीकरण कोड आवश्यक है।':'Registration requires an invitation.', 'error');
+      return;
+    }
     setBusy(true);
     try {
-      await signup(name.trim(), email.trim(), role, password);
+      await signup(name.trim(), email.trim(), role, password, invite);
       showToast(t.toastAccountCreated, 'success');
       navigate('/dashboard', {replace:true});
     } catch (err) {
+      if(err instanceof Error && err.message==='403'){
+        showToast(language==='hi'?'पंजीकरण कोड जाँचें।':'Check your registration code.', 'error');
+        return;
+      }
       const taken = err instanceof Error && err.message === '409';
       showToast(taken
         ? (language === 'hi' ? 'यह ईमेल पहले से पंजीकृत है।' : 'This email already has a local account.')
@@ -160,11 +169,14 @@ export const SignupPage: React.FC = () => {
               {t.authCreateAccount}
             </h1>
             <p className="mt-1.5 text-[14px] text-ink-secondary">
-              {t.authSignupSubtitle}
+              {options.invite ? (language==='hi'?'पंजीकरण के लिए आमंत्रण कोड दर्ज करें।':'Use the registration code from your workspace administrator.') : t.authSignupSubtitle}
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+            {options.invite && <label className="block text-sm">{language==='hi'?'पंजीकरण कोड':'Registration code'}
+              <input type="password" autoComplete="off" className="mt-1 w-full border border-line rounded-xl p-3" maxLength={256} value={invite} onChange={e=>setInvite(e.target.value)}/>
+            </label>}
             <div>
               <label htmlFor="signup-name" className="block text-[13px] font-medium text-ink mb-1.5">
                 {t.authFullName}
