@@ -1,6 +1,6 @@
 """Single-laptop inspection preview. Local archive. No public job API."""
 from . import records
-from base64 import b64decode
+from .validation import validate
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
@@ -9,12 +9,12 @@ import mimetypes
 from pathlib import Path
 import os
 import traceback
-from .adapter import Localizer, VIEWS
+from .adapter import Localizer
 import threading
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from PIL import Image, ImageOps
+from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "frontend/dist"
 HOST = "127.0.0.1:8766"
@@ -22,29 +22,6 @@ ORIGINS = {"http://" + HOST, "http://localhost:5173", "http://127.0.0.1:5173"}
 JOBS = {}
 LOCK = threading.Lock()
 POOL = ThreadPoolExecutor(max_workers=1)
-
-
-def validate(payload, version):
-    part, roi = payload["part"], payload["roi"]
-    if (payload["mode"] != "real" or payload["save"] is not True
-            or payload["localizer"] != version or part not in VIEWS
-            or payload["confirmed"] is not True or not isinstance(roi, list) or len(roi) != 4
-            or not all(type(v) in (int, float) and 0 <= v <= 1 for v in roi)
-            or roi[0] >= roi[2] or roi[1] >= roi[3]):
-        raise ValueError
-    raw = b64decode(payload["image"], validate=True)
-    if len(raw) > 10 * 1024 * 1024:
-        raise ValueError
-    with Image.open(BytesIO(raw), formats=("PNG", "JPEG")) as source:
-        if source.width * source.height > 20_000_000 or getattr(source, "is_animated", False):
-            raise ValueError
-        image = ImageOps.exif_transpose(source).convert("RGB")
-        image.info.clear()
-    bounds = tuple(round(v * image.size[i % 2]) for i, v in enumerate(roi))
-    width, height = bounds[2] - bounds[0], bounds[3] - bounds[1]
-    if min(width, height) < 32 or max(width, height) > 4 * min(width, height):
-        raise ValueError
-    return part, roi, image, bounds
 
 
 def process(model, key, image, bounds):

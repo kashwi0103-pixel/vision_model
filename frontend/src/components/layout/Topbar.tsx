@@ -2,8 +2,9 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Bell, Globe, Menu, Search } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { localizeTerm } from '../../i18n/translations';
-import { DEMO_NOTIFICATIONS } from '../../data/mockInspections';
+import { localizeTerm, localizeDateTime } from '../../i18n/translations';
+import { useInspections, reviewState } from '../../context/InspectionContext';
+import { Link, useLocation } from 'react-router-dom';
 import { cn } from '../../lib/utils';
 
 interface TopbarProps {
@@ -22,9 +23,9 @@ export const Topbar: React.FC<TopbarProps> = ({
   const { user } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const [notifOpen, setNotifOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(
-    DEMO_NOTIFICATIONS.filter((n) => n.unread).length
-  );
+  const { records, error, loading } = useInspections();
+  const { pathname } = useLocation();
+  const pending = records.filter(item => item.mode === 'real' && reviewState(item)==='pending_review');
   const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -59,7 +60,7 @@ export const Topbar: React.FC<TopbarProps> = ({
       {/* Right: Search + Language + Notifications + Profile */}
       <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
         {/* Global search */}
-        <div className="hidden md:flex items-center relative w-[240px] xl:w-[320px]">
+        {pathname==='/dashboard' && <div className="hidden md:flex items-center relative w-[240px] xl:w-[320px]">
           <Search className="w-4 h-4 text-ink-muted absolute left-3.5 pointer-events-none" />
           <input
             type="search"
@@ -69,7 +70,7 @@ export const Topbar: React.FC<TopbarProps> = ({
             aria-label={t.searchInspectionsAria}
             className="w-full h-10 pl-10 pr-3.5 rounded-[12px] bg-canvas border border-line text-[13.5px] text-ink placeholder:text-ink-muted focus:bg-surface focus:border-brand focus:ring-2 focus:ring-brand/15 outline-none transition"
           />
-        </div>
+        </div>}
 
         {/* Language Switcher EN / HI */}
         <div
@@ -110,13 +111,13 @@ export const Topbar: React.FC<TopbarProps> = ({
             type="button"
             onClick={() => {
               setNotifOpen((prev) => !prev);
-              if (!notifOpen) setUnreadCount(0);
+
             }}
             aria-label={t.notificationsAria}
             className="relative w-10 h-10 rounded-[12px] bg-canvas border border-line flex items-center justify-center text-ink-secondary hover:text-ink hover:border-neutral-300 transition-colors"
           >
             <Bell className="w-[18px] h-[18px]" strokeWidth={1.9} />
-            {unreadCount > 0 && (
+            {pending.length > 0 && (
               <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-brand ring-2 ring-canvas" />
             )}
           </button>
@@ -127,20 +128,13 @@ export const Topbar: React.FC<TopbarProps> = ({
                 <span className="text-[13.5px] font-semibold text-ink">{t.notifications}</span>
               </div>
               <div className="divide-y divide-line-subtle">
-                {DEMO_NOTIFICATIONS.map((item) => (
-                  <div key={item.id} className="px-4 py-3 hover:bg-canvas/70 transition-colors">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-[13px] font-semibold text-ink">
-                        {localizeTerm(item.title, language)}
-                      </p>
-                      <span className="text-[11px] text-ink-muted whitespace-nowrap">
-                        {localizeTerm(item.time, language)}
-                      </span>
-                    </div>
-                    <p className="text-[12.5px] text-ink-secondary mt-0.5 leading-snug">
-                      {localizeTerm(item.detail, language)}
-                    </p>
-                  </div>
+                {!pending.length && <p className="p-4 text-sm text-ink-secondary">{loading?t.recordsLoading:error?t.recordsRefreshError:t.noPending}</p>}
+                {pending.slice(0,5).map(item => (
+                  <Link key={item.job_id} className="block px-4 py-3 hover:bg-canvas/70"
+                    onClick={() => setNotifOpen(false)} to={'/expert-review?id='+item.job_id}>
+                    <p className="text-sm font-semibold">{localizeTerm(item.part, language)} · #{item.job_id.slice(0,8).toUpperCase()}</p>
+                    <p className="text-xs text-ink-secondary">{t.filterPending} · {localizeDateTime(item.created,language)}</p>
+                  </Link>
                 ))}
               </div>
             </div>

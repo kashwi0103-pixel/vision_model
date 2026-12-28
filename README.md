@@ -1,6 +1,6 @@
 # AutoCheck Pro · Local photo review
 
-The inspection page runs against a local DINOv2 review worker while the team backend is in development. Upload an authorized two-wheeler photo, choose the part, confirm a region and select **Save & analyze**. Open the saved inspection to review the suggestions, add a note or print a report. Dashboard summary cards and sign-in still use the frontend's demonstration data.
+FastAPI serves the React app and runs DINOv2 on the local GPU. Choose a part, upload an authorized photo, confirm a region and select **Save & analyze**. Open the inspection from the dashboard or history. The latest expert review controls the pending, reviewed and retake counts. Field notes preserve the review status. Reports include the original model output and the review history. Use Print / Save PDF to export.
 
 **The three boxes are proposed review locations.** Even an undamaged surface gets suggestions. A human must confirm damage. The local path uses the V15 experimental ranker by default. Set `VISION_POLICY=V14` before starting for the earlier ranking policy. Neither uses Qwen or an approved healthy reference bank.
 
@@ -9,14 +9,23 @@ The inspection page runs against a local DINOv2 review worker while the team bac
 This checkout needs the team's separately installed vision-engine runtime, including its Python environment, eval modules, DINOv2 files, earlier rankers, split metadata and trained V14/V15 heads. Use the existing NVIDIA GPU installation. A Git clone alone contains no model weights, vehicle photos or inspection database.
 
 1. Put this checkout beside the installed `vision-engine` folder, or set `VISION_ENGINE_ROOT` to that folder. The launcher uses its `.venv\Scripts\python.exe` unless you set `VISION_PYTHON`.
-2. Double-click **Start Vision.cmd**. The first build needs Node.js and npm if `frontend/dist` is absent. Close any earlier worker using port 8766.
-3. Wait for the model name, then open [AutoCheck](http://127.0.0.1:8766/inspections/new). Use Quick Inspector Sign In if asked. The worker badge shows the loaded model. After frontend edits, run `npm.cmd run build` in `frontend` to refresh the built app.
+2. Install the backend dependencies once in that same environment. From the repository root in PowerShell run `uv pip install --python ..\vision-engine\.venv\Scripts\python.exe -r backend/requirements.txt`. Adjust the interpreter path for a custom install. The prepared laptop already has these packages.
+3. Double-click **Start Vision.cmd**. The first build needs Node.js and npm if `frontend/dist` is absent. Close any earlier worker using port 8766.
+4. Wait for the model name, then open [AutoCheck](http://127.0.0.1:8766/inspections/new). Use Quick Inspector Sign In if asked. The worker badge shows the loaded model. After frontend edits, run `npm.cmd run build` in `frontend` to refresh the built app.
 
-For frontend development run `npm.cmd run dev` in `frontend` with the worker running. Use http://127.0.0.1:5173. The server binds to loopback only. This is a single-user demo without server-side authentication. The archive in `data/inspections.sqlite3` contains submitted photos, review notes and any voice recordings in plaintext. Keep it private. Only upload authorized images. The original project archive is separate.
+## Local data and access
 
-## Connect the team backend
+Keep this demo on one trusted computer. Quick sign-in and role selection are frontend conveniences. The API has no account authentication or role enforcement. Settings and help are demo screens. Audio notes are recordings only. Only submit authorized photos and notes.
 
-Set `VITE_VISION_API_URL` in `frontend/.env.local` to the backend base URL without a trailing /vision. Restart Vite or rebuild. Both inspection and records pages use this setting. The older mock service is outside this flow. The backend can import `local_vision.adapter.Localizer` in a serialized GPU worker, load it once per process, and call `inspect(upright_rgb, part, pixel_bounds)`. The return value is the job's result. Keep authentication, permissions and durable storage in the team backend.
+FastAPI stores the SQLite database (`app.db`), images and voice recordings unencrypted under `backend/data`. Set `AUTOCHECK_DATA_DIR` before startup to change this location. Keep the directory private and back it up as a unit with the app stopped. The previous standalone worker's `data/inspections.sqlite3` remains separate. There is no automatic import.
+
+## Development
+
+Run `python -m backend.main` from the repo root with the vision environment activated. Use one worker on loopback port 8766. A second concurrent inspection returns 409. On restart unfinished jobs are marked failed so they can be retried. If the model fails to load, history remains available and health returns 503. Check the server log before submitting a new photo.
+
+For hot reload use `npm.cmd ci` and `npm.cmd run dev` in `frontend` and visit http://127.0.0.1:5173. Vite connects to port 8766. The built UI uses its own origin. Override `VITE_VISION_API_URL` in `frontend/.env.local` only for a different compatible API base, omitting the trailing `/vision`. Restart Vite or rebuild after changes.
+
+## API
 
 | Request | Contract |
 | --- | --- |
@@ -31,8 +40,11 @@ The worker accepts JPEG or PNG up to 10 MiB and 20 megapixels. Select a region a
 
 ## Verify the real model
 
-From the repo root, with the environment variable set, use PowerShell and an authorized real photo. This check uses an isolated temporary SQLite database and ephemeral loopback port.
+Run this from the repository root in PowerShell with the model worker stopped to free GPU memory. Use an authorized photo. The test checks both parts, evidence, notes, reviews and restart recovery in a temporary archive.
 
 ```powershell
-& "$env:VISION_ENGINE_ROOT\.venv\Scripts\python.exe" -Bu -m local_vision.smoke "C:\path\to\photo.jpg"
+$env:VISION_ENGINE_ROOT = (Resolve-Path ..\vision-engine).Path
+$python = "$env:VISION_ENGINE_ROOT\.venv\Scripts\python.exe"
+uv pip install --python $python -r backend/requirements-dev.txt
+& $python -Bu -m backend.smoke "C:\path\to\photo.jpg"
 ```

@@ -1,3 +1,4 @@
+import { useInspections, reviewState, type RecordItem } from '../context/InspectionContext';
 import { useState,useEffect,useRef } from 'react';
 import { Link,useLocation,useSearchParams } from 'react-router-dom';
 import { FileText, ClipboardCheck, Mic, Search, Printer, Plus, Square, RefreshCw, ArrowRight, Image as ImageIcon } from 'lucide-react';
@@ -12,13 +13,8 @@ const api=visionBase+'/vision';
 const card='bg-white rounded-card border border-line shadow-card p-5';
 const field='w-full rounded-xl border border-line bg-white px-3 py-2 text-sm focus:outline-orange-400';
 const muted='text-sm text-ink-secondary';
-type Box=[number,number,number,number];
-type Note={id:string;author:string;created:string;kind:string;decision:string;text:string;mime:string|null};
-type Finding={finding_id:string;label:string;bbox_original_normalized:Box;reference_ids:string[]};
-type RecordItem={job_id:string;evidence_id:string;part:string;pack:string;created:string;mode:string;state:string;error:string|null;notes:Note[];
- result:null|{status:string;view:string;quality_reasons:string[];observability:string;pipeline_version:string;reference_bank_version:string|null;observations:Finding[];next_capture:{reason:string;action:string}}};
 const short=(r:RecordItem)=>r.job_id.slice(0,8).toUpperCase();
-const reviewed=(r:RecordItem)=>r.notes.filter(n=>n.kind==='review').slice(-1)[0]?.decision==='reviewed';
+const reviewed=(r:RecordItem)=>reviewState(r)==='completed';
 
 function Entry({job,review,reload}:{job:RecordItem;review:boolean;reload:()=>void}){
   const {user}=useAuth();
@@ -109,7 +105,7 @@ function Detail({item,path,reload}:{item:RecordItem;path:string;reload:()=>void}
         <Button type="button" variant="outline" className="print:hidden" leftIcon={<Printer size={16}/>} disabled={!loaded||!result} onClick={()=>window.print()}>{t.printSavePdf}</Button>
       </div>
       {!result?<p role="status">{item.error||localizeTerm(item.state,language)}</p>:<>
-      <div className="rounded-xl bg-brand-light p-4 text-orange-950 flex items-center justify-between gap-2 flex-wrap"><strong>{localizeTerm(result.status,language)}</strong><span className="text-sm">{localizeTerm(result.next_capture.action,language)} · {localizeTerm(result.next_capture.reason,language)}</span></div>
+      <div className="rounded-xl bg-brand-light p-4 text-orange-950 flex items-center justify-between gap-2 flex-wrap"><strong>{reviewed(item)?t.recordsReviewedTag:reviewState(item)==='retake_required'?t.statusNeedsRecapture:localizeTerm(result.status,language)}</strong><span className="text-sm">{localizeTerm(result.next_capture.action,language)} · {localizeTerm(result.next_capture.reason,language)}</span></div>
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr] items-start">
         <div className="min-w-0">
           <div className="bg-canvas rounded-xl overflow-hidden flex justify-center">
@@ -154,29 +150,18 @@ export function RecordsPage(){
   const path=useLocation().pathname;
   const [params]=useSearchParams();
   const id=params.get('id');
-  const [records,setRecords]=useState<RecordItem[]>([]);
+  const {records,error,loading,reload}=useInspections();
   const [search,searchFor]=useState('');
   const [filter,setFilter]=useState('all');
-  const [error,setError]=useState(false);
-  const [loading,setLoading]=useState(true);
+
   const tabNames:Record<string,string>={
     '/reports':t.recordsTitleReports,
     '/expert-review':t.recordsTitleReview,
     '/assistant':t.recordsTitleAssistant,
     '/history':t.recordsTitleHistory,
   };
-  const reload=async()=>{
-    try{
-      const r=await fetch(api+'/inspections',{signal:AbortSignal.timeout(8000)});
-      if(!r.ok)throw Error();
-      setRecords(await r.json());setError(false);
-    }catch{setError(true)}finally{setLoading(false)}
-  };
-  useEffect(()=>{void reload()},[]);
-  const active=records.some(x=>['RUNNING','QUEUED'].includes(x.state));
-  useEffect(()=>{if(active){const timer=setInterval(reload,4000);return ()=>clearInterval(timer)}},[active]);
   const list=records.filter(r=>(path==='/history'||r.state==='COMPLETED')&&
-    (filter==='all'||(filter==='reviewed'?reviewed(r):filter==='pending'?!!r.result&&!reviewed(r):r.mode===filter))&&
+    (filter==='all'||(filter==='reviewed'?reviewed(r):filter==='pending'?reviewState(r)==='pending_review':r.mode===filter))&&
     [r.job_id,r.evidence_id,localizeTerm(r.part,language),localizeTerm(r.result?.status||r.state,language),r.mode].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const selected=list.find(r=>r.job_id===id)||(!id||search||filter!=='all'?list[0]:undefined);
   return <div className="space-y-5">
@@ -195,7 +180,7 @@ export function RecordsPage(){
           {list.map(r=><Link key={r.job_id} to={path+'?id='+r.job_id} className={'block rounded-xl border p-3 text-sm '+(selected===r?'border-brand bg-brand-light':'border-line hover:bg-canvas')}>
             <span className="flex items-center justify-between font-semibold">{localizeTerm(r.part,language)} · #{short(r)}<ArrowRight size={15}/></span>
             <span className="text-xs text-ink-secondary">{localizeDateTime(r.created,language)} · {localizeTerm(r.mode,language)}</span>
-            <p className="mt-2">{localizeTerm(r.result?.status||r.state,language)}{reviewed(r)?` · ${t.recordsReviewedTag}`:''}</p>
+            <p className="mt-2">{reviewed(r)?t.recordsReviewedTag:reviewState(r)==='retake_required'?t.statusNeedsRecapture:localizeTerm(r.result?.status||r.state,language)}</p>
           </Link>)}
         </div>
       </div>

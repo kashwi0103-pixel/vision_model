@@ -1,3 +1,5 @@
+import { useAuth } from '../context/AuthContext';
+import { useInspections } from '../context/InspectionContext';
 import { visionBase as api } from '../services/api/visionBase';
 import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
@@ -20,6 +22,8 @@ const small='text-xs font-semibold uppercase tracking-wider text-ink-secondary';
 
 export function InspectionPage(){
   const { language, t } = useLanguage();
+  const {user}=useAuth();
+  const {reload}=useInspections();
   const [step,setStep]=useState<Step>(1);
   const [health,setHealth]=useState<Health|null>(null);
   const [image,setImage]=useState('');
@@ -38,7 +42,7 @@ export function InspectionPage(){
   const sample=image===api+'/sample.png';
   const result=job?.result;
   const locked=busy||!!result;
-  const ready=!!health&&((sample ? health.sample!==false : !!(health.localizer || (health.family&&health.pack))));
+  const ready=!!health && (sample ? health.sample!==false : !!(health.localizer || (health.family && health.pack)));
   const validRoi=!!roi&&roi[2]>roi[0]&&roi[3]>roi[1];
   const canVisit=(target:Step)=>{
     if(busy)return false;
@@ -107,15 +111,16 @@ export function InspectionPage(){
     if(!ready||busy||!confirmed||!roi||!image)return;
     setBusy(true);setJob(null);setError('');
     try{
-      const body=sample?{mode:'synthetic'}:{mode:'real',save:true,part,roi,confirmed,image:image.split(',')[1],...(health?.localizer ? {localizer:health.localizer} : {family:health?.family,pack:health?.pack})};
+      const body=sample?{mode:'synthetic'}:{mode:'real',inspector:user?.name.slice(0,100),save:true,part,roi,confirmed,image:image.split(',')[1],...(health?.localizer ? {localizer:health.localizer} : {family:health?.family,pack:health?.pack})};
       const response=await fetch(api+'/vision/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
       let current:Job=await response.json();
       if(!response.ok)throw Error(current.error||t.errUploadFailed);
+      void reload();
       const until=Date.now()+600000;
       while(mounted.current){
         if(current.mode!==body.mode)throw Error(t.errUnexpectedMode);
         setJob(current);
-        if(current.state==='COMPLETED'&&current.result)return;
+        if(current.state==='COMPLETED'&&current.result){void reload();return;}
         if(current.state==='FAILED')throw Error(current.error||t.errAnalysisFailed);
         if(Date.now()>until)throw Error(t.errWorkerTimeout);
         await new Promise(resolve=>setTimeout(resolve,1500));

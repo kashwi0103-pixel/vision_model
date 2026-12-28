@@ -28,31 +28,12 @@ import { Button } from '../components/ui/Button';
 import { Badge, type BadgeTone } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
 import { useLanguage } from '../context/LanguageContext';
-import { localizeTableDate, localizeTerm } from '../i18n/translations';
-import {
-  DEMO_ACTIVITY_SERIES,
-  DEMO_PENDING_REVIEWS,
-  DEMO_RECENT_INSPECTIONS,
-  DEMO_SUMMARY_STATS,
-} from '../data/mockInspections';
+import { localizeDateTime, localizeTerm } from '../i18n/translations';
+import { reviewState, useInspections } from '../context/InspectionContext';
+import { visionBase } from '../services/api/visionBase';
 import heroScooterImg from '../assets/hero-scooter.jpg';
 import type { LayoutOutletContext } from '../components/layout/AppLayout';
-import type { RecordStatus, InspectionStatus } from '../types/inspection';
-
-const reviewStatusTone = (status: InspectionStatus): BadgeTone => {
-  switch (status) {
-    case 'Review Required':
-      return 'orange';
-    case 'Needs Recapture':
-      return 'warning';
-    case 'No Candidate in Captured Region':
-      return 'success';
-    case 'Insufficient Reference Coverage':
-      return 'info';
-    default:
-      return 'neutral';
-  }
-};
+import type { RecordStatus } from '../types/inspection';
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -66,68 +47,61 @@ export const DashboardPage: React.FC = () => {
     draft: { label: t.statusDraft, tone: 'neutral' },
   };
 
-  const reviewBadgeLabel = (status: InspectionStatus): string => {
-    switch (status) {
-      case 'Review Required':
-        return t.statusReviewRequired;
-      case 'Needs Recapture':
-        return t.statusNeedsRecapture;
-      case 'No Candidate in Captured Region':
-        return t.statusNoCandidate;
-      case 'Insufficient Reference Coverage':
-        return t.statusLowRefCoverage;
-      default:
-        return localizeTerm(status, language);
-    }
-  };
-
-  const activityData = useMemo(
-    () =>
-      DEMO_ACTIVITY_SERIES.map((d) => ({
-        ...d,
-        day: localizeTerm(d.day, language),
-      })),
-    [language]
-  );
-
+  const {records, loading, error, reload} = useInspections();
+  const rows = useMemo(() => records.filter(item => item.mode === 'real').map(item => ({
+    id: item.job_id,
+    code: item.job_id.slice(0,8).toUpperCase(),
+    partLabel: localizeTerm(item.part, language),
+    model: item.result?.pipeline_version || localizeTerm(item.state, language),
+    assignedWorker: item.inspector || '—',
+    dateTime: item.created,
+    state: item.state,
+    thumbnail: visionBase + '/vision/evidence/' + item.evidence_id,
+    recordStatus: reviewState(item),
+  })), [records, language]);
+  const pending = rows.filter(row => row.recordStatus === 'pending_review');
   const filteredInspections = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return DEMO_RECENT_INSPECTIONS;
-    return DEMO_RECENT_INSPECTIONS.filter(
-      (item) =>
-        item.id.toLowerCase().includes(q) ||
-        item.brand.toLowerCase().includes(q) ||
-        item.model.toLowerCase().includes(q) ||
-        item.assignedWorker.toLowerCase().includes(q) ||
-        item.partLabel.toLowerCase().includes(q)
-    );
-  }, [searchQuery]);
+    return rows.filter(item => [item.id,item.partLabel,item.model,item.assignedWorker]
+      .some(field => field.toLowerCase().includes(q))).slice(0, q ? undefined : 6);
+  }, [rows,searchQuery]);
+  const activityData = useMemo(() => Array.from({length:7}, (_, i) => {
+    const date = new Date();
+    date.setDate(date.getDate() - 6 + i);
+    const daily = rows.filter(r => new Date(r.dateTime).toDateString()===date.toDateString());
+    return {
+      day: date.toLocaleDateString(language === 'hi' ? 'hi-IN' : 'en-IN', {weekday:'short'}),
+      completed: daily.filter(r => r.recordStatus==='completed').length,
+      pendingReview: daily.filter(r => r.recordStatus==='pending_review').length,
+      retakes: daily.filter(r => r.recordStatus==='retake_required').length,
+    };
+  }), [rows, language]);
 
   const kpiCards = [
     {
       label: t.kpiTotal,
-      value: DEMO_SUMMARY_STATS.totalInspections,
+      value: rows.length,
       meta: t.kpiTotalMeta,
       icon: ClipboardList,
       iconBg: 'bg-brand-light text-brand',
     },
     {
       label: t.kpiCompleted,
-      value: DEMO_SUMMARY_STATS.completedInspections,
+      value: rows.filter(r => r.recordStatus==='completed').length,
       meta: t.kpiCompletedMeta,
       icon: ClipboardCheck,
       iconBg: 'bg-status-successBg text-status-success',
     },
     {
       label: t.kpiPending,
-      value: DEMO_SUMMARY_STATS.pendingReviews,
+      value: pending.length,
       meta: t.kpiPendingMeta,
       icon: Clock,
       iconBg: 'bg-status-warningBg text-amber-600',
     },
     {
       label: t.kpiRetakes,
-      value: DEMO_SUMMARY_STATS.retakesRequired,
+      value: rows.filter(r => r.recordStatus==='retake_required').length,
       meta: t.kpiRetakesMeta,
       icon: RotateCcw,
       iconBg: 'bg-status-errorBg text-status-error',
@@ -167,6 +141,7 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {error && <button type="button" role="alert" onClick={reload} className="text-red-700 text-sm">{t.recordsRefreshError} · {t.refreshRecordsAria}</button>}
       {/* Hero Banner */}
       <motion.section
         initial={{ opacity: 0, y: 8 }}
@@ -237,7 +212,7 @@ export const DashboardPage: React.FC = () => {
                     {kpi.label}
                   </p>
                   <p className="mt-2 font-display text-[32px] font-bold text-ink leading-none tabular-nums">
-                    {kpi.value}
+                    {loading || error ? '—' : kpi.value}
                   </p>
                 </div>
                 <div
@@ -370,11 +345,12 @@ export const DashboardPage: React.FC = () => {
                 {t.pendingPanelSubtitle}
               </p>
             </div>
-            <Badge tone="orange">{DEMO_PENDING_REVIEWS.length}</Badge>
+            <Badge tone="orange">{pending.length}</Badge>
           </div>
 
           <div className="space-y-3 flex-1">
-            {DEMO_PENDING_REVIEWS.map((item) => (
+            {!pending.length && <p className="text-sm text-ink-secondary">{loading ? t.recordsLoading : error ? t.recordsRefreshError : t.noPending}</p>}
+            {pending.slice(0,3).map((item) => (
               <div
                 key={item.id}
                 className="p-3 rounded-[14px] border border-line bg-canvas/50 hover:bg-surface hover:border-brand-muted transition-all"
@@ -382,28 +358,28 @@ export const DashboardPage: React.FC = () => {
                 <div className="flex items-start gap-3">
                   <img
                     src={item.thumbnail}
-                    alt={item.vehicleModel}
+                    alt={item.partLabel}
                     className="w-12 h-10 rounded-[8px] object-cover bg-neutral-100 border border-line shrink-0"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[13px] font-semibold text-ink truncate">
-                        {item.vehicleModel}
+                        {item.partLabel}
                       </span>
                       <span className="text-[11px] text-ink-muted whitespace-nowrap">
-                        {localizeTerm(item.submittedAt, language)}
+                        {localizeDateTime(item.dateTime, language)}
                       </span>
                     </div>
                     <p className="text-[12px] text-ink-secondary mt-0.5 leading-snug line-clamp-2">
-                      {localizeTerm(item.partLabel, language)} · {localizeTerm(item.issueSummary, language)}
+                      #{item.code} · {item.assignedWorker}
                     </p>
                     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <Badge tone={reviewStatusTone(item.reviewStatus)} dot>
-                        {reviewBadgeLabel(item.reviewStatus)}
+                      <Badge tone="orange" dot>
+                        {t.statusReviewRequired}
                       </Badge>
                       <button
                         type="button"
-                        onClick={() => navigate('/expert-review')}
+                        onClick={() => navigate('/expert-review?id='+item.id)}
                         className="text-[12.5px] font-semibold text-brand hover:text-brand-hover whitespace-nowrap"
                       >
                         {t.reviewNow} →
@@ -446,8 +422,8 @@ export const DashboardPage: React.FC = () => {
         {filteredInspections.length === 0 ? (
           <div className="p-6">
             <EmptyState
-              title={t.noMatchingInspections}
-              description={t.noMatchingInspectionsDesc(searchQuery)}
+              title={loading ? t.recordsLoading : error ? t.recordsRefreshError : t.noMatchingInspections}
+              description={searchQuery ? t.noMatchingInspectionsDesc(searchQuery) : t.recordsEmptyDesc}
             />
           </div>
         ) : (
@@ -475,32 +451,31 @@ export const DashboardPage: React.FC = () => {
                         <div className="flex items-center gap-3.5">
                           <img
                             src={row.thumbnail}
-                            alt={`${row.brand} ${row.model}`}
+                            alt={row.partLabel}
                             className="w-14 h-10 rounded-[10px] object-cover bg-neutral-100 border border-line shrink-0"
                           />
                           <div className="min-w-0">
                             <p className="font-semibold text-ink truncate">
-                              {row.brand} {row.model}
+                              {row.partLabel}
                             </p>
                             <p className="text-[12px] text-ink-secondary truncate">
-                              {localizeTerm(row.partLabel, language)}
-                              {row.registrationNumber ? ` · ${row.registrationNumber}` : ''}
+                              {row.model}
                             </p>
                           </div>
                         </div>
                       </td>
                       <td className="py-3.5 px-4 font-mono text-[13px] font-medium text-ink whitespace-nowrap">
-                        {row.id}
+                        #{row.code}
                       </td>
                       <td className="py-3.5 px-4 text-ink-secondary whitespace-nowrap">
-                        {localizeTableDate(row.dateTime, language)}
+                        {localizeDateTime(row.dateTime, language)}
                       </td>
                       <td className="py-3.5 px-4 text-ink whitespace-nowrap">
                         {row.assignedWorker}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <Badge tone={badge.tone} dot>
-                          {badge.label}
+                          {row.recordStatus==='draft' ? localizeTerm(row.state,language) : badge.label}
                         </Badge>
                       </td>
                       <td className="py-3.5 px-6 text-right whitespace-nowrap">

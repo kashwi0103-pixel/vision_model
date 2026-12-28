@@ -16,9 +16,9 @@ if not exist "frontend\dist\index.html" (
   popd
 )
 set "OPENBLAS_NUM_THREADS=3"
-echo Wait for the model name, then open http://127.0.0.1:8766/inspections/new
+echo Wait for Application startup complete, then open http://127.0.0.1:8766/inspections/new
 echo Keep this window open. Press Ctrl+C to stop.
-"%VISION_PYTHON%" -Bu -m local_vision.server
+"%VISION_PYTHON%" -Bu -m backend.main
 if errorlevel 1 goto failed
 exit /b 0
 :missing

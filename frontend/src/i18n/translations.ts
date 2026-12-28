@@ -38,6 +38,7 @@ export interface Translations {
   heroSecondary: string;
   heroImgAlt: string;
   kpiSectionAria: string;
+  noPending: string;
   kpiTotal: string;
   kpiTotalMeta: string;
   kpiCompleted: string;
@@ -319,7 +320,7 @@ export const translations: Record<AppLanguage, Translations> = {
     settings: 'Settings',
     helpSupport: 'Help & Support',
     logout: 'Logout',
-    searchPlaceholder: 'Search inspection ID, vehicle, or worker...',
+    searchPlaceholder: 'Search ID, part, model or inspector…',
     searchInspectionsAria: 'Search inspections',
     selectLanguageAria: 'Select language',
     openMenuAria: 'Open navigation menu',
@@ -337,14 +338,15 @@ export const translations: Record<AppLanguage, Translations> = {
     heroSecondary: 'Upload Evidence',
     heroImgAlt: 'Modern white and charcoal electric scooter with orange accent trim',
     kpiSectionAria: 'Inspection summary metrics',
+    noPending: 'No inspections awaiting review.',
     kpiTotal: 'Total Inspections',
-    kpiTotalMeta: 'Last 30 days',
+    kpiTotalMeta: 'All saved inspections',
     kpiCompleted: 'Completed Inspections',
-    kpiCompletedMeta: 'Report packets ready',
+    kpiCompletedMeta: 'Reviewed by a person',
     kpiPending: 'Pending Reviews',
     kpiPendingMeta: 'Awaiting human review',
     kpiRetakes: 'Retakes Required',
-    kpiRetakesMeta: 'Glare or blur flagged',
+    kpiRetakesMeta: 'Requested by reviewer',
     quickActions: 'Quick Actions',
     startInspection: 'Start Inspection',
     startInspectionDesc: 'Begin guided checklist',
@@ -370,10 +372,10 @@ export const translations: Record<AppLanguage, Translations> = {
     noMatchingInspections: 'No matching inspections',
     noMatchingInspectionsDesc: (q) =>
       `No records match "${q}". Try searching by ID, model, or worker name.`,
-    tableVehicle: 'Vehicle',
+    tableVehicle: 'Part / model',
     tableInspectionId: 'Inspection ID',
     tableDateTime: 'Date & Time',
-    tableWorker: 'Assigned Worker',
+    tableWorker: 'Inspector',
     tableStatus: 'Status',
     tableAction: 'Action',
 
@@ -623,7 +625,7 @@ export const translations: Record<AppLanguage, Translations> = {
     settings: 'सेटिंग्स',
     helpSupport: 'सहायता और समर्थन',
     logout: 'लॉग आउट',
-    searchPlaceholder: 'निरीक्षण आईडी, वाहन या कर्मचारी खोजें...',
+    searchPlaceholder: 'आईडी, भाग, मॉडल या निरीक्षक खोजें…',
     searchInspectionsAria: 'निरीक्षण खोजें',
     selectLanguageAria: 'भाषा चुनें',
     openMenuAria: 'नेविगेशन मेनू खोलें',
@@ -641,14 +643,15 @@ export const translations: Record<AppLanguage, Translations> = {
     heroSecondary: 'साक्ष्य अपलोड करें',
     heroImgAlt: 'नारंगी एक्सेंट वाला आधुनिक सफेद और चारकोल इलेक्ट्रिक स्कूटर',
     kpiSectionAria: 'निरीक्षण सारांश आंकड़े',
+    noPending: 'कोई समीक्षा लंबित नहीं है।',
     kpiTotal: 'कुल निरीक्षण',
-    kpiTotalMeta: 'पिछले 30 दिन',
+    kpiTotalMeta: 'सभी सहेजे गए निरीक्षण',
     kpiCompleted: 'पूर्ण निरीक्षण',
-    kpiCompletedMeta: 'रिपोर्ट पैकेट तैयार',
+    kpiCompletedMeta: 'समीक्षा पूरी हुई',
     kpiPending: 'लंबित समीक्षाएं',
     kpiPendingMeta: 'मानव समीक्षा की प्रतीक्षा में',
     kpiRetakes: 'पुनः फोटो आवश्यक',
-    kpiRetakesMeta: 'चमक या धुंधलापन पाया गया',
+    kpiRetakesMeta: 'समीक्षक का अनुरोध',
     quickActions: 'त्वरित कार्य',
     startInspection: 'निरीक्षण शुरू करें',
     startInspectionDesc: 'निर्देशित चेकलिस्ट शुरू करें',

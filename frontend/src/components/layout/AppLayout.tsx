@@ -1,3 +1,4 @@
+import { InspectionProvider } from '../../context/InspectionContext';
 import React, { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
@@ -27,6 +28,7 @@ export const AppLayout: React.FC = () => {
   };
 
   return (
+    <InspectionProvider>
     <div className="min-h-screen w-full flex bg-canvas text-ink">
       <Sidebar
         collapsed={sidebarCollapsed}
@@ -47,5 +49,6 @@ export const AppLayout: React.FC = () => {
         </main>
       </div>
     </div>
+    </InspectionProvider>
   );
 };

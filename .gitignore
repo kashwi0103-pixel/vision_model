@@ -12,3 +12,6 @@ __pycache__/
 *.npz
 *.safetensors
 .venv/
+/backend/data/
+*.db*
+.env.*.local
