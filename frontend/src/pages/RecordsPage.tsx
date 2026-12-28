@@ -1,4 +1,4 @@
-import { EvidenceReasons } from './EffortPage';
+import { EvidenceReasons } from '../components/EvidenceReasons';
 import { CueLine, CueSummary, SharePanel } from '../components/ReviewTools';
 import { useInspections, reviewState, type RecordItem } from '../context/InspectionContext';
 import { useState,useEffect,useRef } from 'react';

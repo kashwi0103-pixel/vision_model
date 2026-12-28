@@ -25,6 +25,7 @@ export const Topbar: React.FC<TopbarProps> = ({
   const [notifOpen, setNotifOpen] = useState(false);
   const { records, error, loading } = useInspections();
   const { pathname } = useLocation();
+  const shared = user?.isDemo;
   const pending = records.filter(item => item.mode === 'real' && reviewState(item)==='pending_review');
   const notifRef = useRef<HTMLDivElement>(null);
 
@@ -41,7 +42,7 @@ export const Topbar: React.FC<TopbarProps> = ({
   return (
     <header className="sticky top-0 z-20 h-[72px] w-full bg-surface/95 backdrop-blur-sm border-b border-line px-5 lg:px-8 flex items-center justify-between gap-4">
       {/* Left: Mobile trigger + Page title */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-1 sm:gap-3 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileNav}
@@ -50,15 +51,15 @@ export const Topbar: React.FC<TopbarProps> = ({
         >
           <Menu className="w-5 h-5" />
         </button>
-        <div className="flex items-center gap-3 min-w-0">
-          <h1 className="font-display text-[20px] xl:text-[22px] font-bold text-ink tracking-tight truncate">
+        <div className="flex items-center gap-1 sm:gap-3 min-w-0">
+          <h1 className="font-display text-base sm:text-[20px] xl:text-[22px] font-bold text-ink tracking-tight truncate">
             {title}
           </h1>
         </div>
       </div>
 
       {/* Right: Search + Language + Notifications + Profile */}
-      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-3 shrink-0">
         {/* Global search */}
         {pathname==='/dashboard' && <div className="hidden md:flex items-center relative w-[240px] xl:w-[320px]">
           <Search className="w-4 h-4 text-ink-muted absolute left-3.5 pointer-events-none" />
@@ -142,13 +143,13 @@ export const Topbar: React.FC<TopbarProps> = ({
         </div>
 
         {/* User profile */}
-        <div className="flex items-center gap-2.5 pl-2 border-l border-line">
+        <div className="hidden min-[420px]:flex items-center gap-2.5 pl-2 border-l border-line">
           <div className="w-9 h-9 rounded-full bg-brand text-white font-display font-semibold text-[13px] flex items-center justify-center shrink-0 shadow-brand-sm">
-            {user?.initials || 'RS'}
+            {shared ? 'AC' : user?.initials || 'RS'}
           </div>
           <div className="hidden sm:flex flex-col leading-tight min-w-0">
             <span className="text-[13.5px] font-semibold text-ink truncate max-w-[130px]">
-              {user?.name || 'Rohan Sharma'}
+              {shared ? (language==='hi'?'साझा कार्यक्षेत्र':'Shared workspace') : user?.name || 'Rohan Sharma'}
             </span>
             <span className="text-[11.5px] text-ink-secondary truncate max-w-[130px]">
               {localizeTerm(user?.role || 'Field Inspector', language)}

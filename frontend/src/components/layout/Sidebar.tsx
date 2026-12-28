@@ -1,3 +1,4 @@
+import { useInspections } from '../../context/InspectionContext';
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
@@ -39,13 +40,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const {showToast} = useToast();
   const navigate = useNavigate();
 
+  const { records } = useInspections();
+  const flags = records.filter(r=>r.effort?.flag).length;
   const primaryNav = [
     { to: '/dashboard', label: t.dashboard, icon: LayoutDashboard },
     { to: '/inspections/new', label: t.newInspection, icon: ClipboardPlus },
+    { to: '/effort', label: language==='hi'?'प्रयास जाँच':'Effort Check', icon: ClipboardList, badge: flags ? String(flags) : undefined },
     { to: '/assistant', label: t.aiAssistant, icon: Mic },
     { to: '/history', label: t.history, icon: History },
     { to: '/reports', label: t.reports, icon: FileText },
-    { to: '/effort', label: language==='hi'?'प्रयास जाँच':'Effort Check', icon: ClipboardList },
     { to: '/expert-review', label: t.expertReview, icon: UserCheck, badge: '' },
   ];
 
