@@ -1,7 +1,7 @@
 import { RecordsPage } from './pages/RecordsPage';
 import { InspectionPage } from './pages/InspectionPage';
 import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { ToastProvider } from './components/ui/Toast';
@@ -13,12 +13,20 @@ import { DashboardPage } from './pages/DashboardPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return null;
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{from:location.pathname + location.search}} replace />;
   }
   return <>{children}</>;
 };
+
+function SignedOut({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return null;
+  return isAuthenticated ? <Navigate to="/dashboard" replace /> : <>{children}</>;
+}
 
 export const App: React.FC = () => {
   return (
@@ -28,11 +36,11 @@ export const App: React.FC = () => {
           <BrowserRouter>
             <Routes>
               {/* Screen 1 — Splash Screen */}
-              <Route path="/" element={<SplashPage />} />
+              <Route path="/" element={<SignedOut><SplashPage /></SignedOut>} />
 
               {/* Screen 2 — Auth Screens */}
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/signup" element={<SignupPage />} />
+              <Route path="/login" element={<SignedOut><LoginPage /></SignedOut>} />
+              <Route path="/signup" element={<SignedOut><SignupPage /></SignedOut>} />
 
               {/* Authenticated Desktop Shell */}
               <Route

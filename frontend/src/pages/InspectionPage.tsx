@@ -1,16 +1,16 @@
 import { useAuth } from '../context/AuthContext';
 import { useInspections } from '../context/InspectionContext';
-import { visionBase as api } from '../services/api/visionBase';
+import { requestApi, visionBase as api } from '../services/api/visionBase';
 import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { Aperture, ArrowLeft, ArrowRight, Check, ImagePlus, Scan, RotateCcw, FlaskConical } from 'lucide-react';
+import { Aperture, ArrowLeft, ArrowRight, Check, ImagePlus, Scan, RotateCcw } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { useLanguage } from '../context/LanguageContext';
 import { localizeTerm } from '../i18n/translations';
 
 type Box = [number,number,number,number];
 type Step = 1 | 2 | 3;
-type Health = {family:string|null; pack:string|null; localizer?:string; sample?:boolean};
+type Health = {localizer?:string};
 type Job = {job_id:string; evidence_id:string; mode:string; state:string; stage:string; error:string|null; result:null|{
   status:string; pipeline_version?:string; quality_reasons:string[]; next_capture:{action:string;reason:string};
   observations:{finding_id:string;label:string;bbox_original_normalized:Box;reference_ids:string[]}[]
@@ -39,10 +39,9 @@ export function InspectionPage(){
   const headingRef=useRef<HTMLHeadingElement>(null);
   const didMount=useRef(false);
   const mounted=useRef(true);
-  const sample=image===api+'/sample.png';
   const result=job?.result;
   const locked=busy||!!result;
-  const ready=!!health && (sample ? health.sample!==false : !!(health.localizer || (health.family && health.pack)));
+  const ready=!!health?.localizer;
   const validRoi=!!roi&&roi[2]>roi[0]&&roi[3]>roi[1];
   const canVisit=(target:Step)=>{
     if(busy)return false;
@@ -51,7 +50,7 @@ export function InspectionPage(){
     if(target===2)return !!image;
     return !!image&&confirmed;
   };
-  const check=()=>fetch(api+'/health',{signal:AbortSignal.timeout(5000)}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(h=>setHealth(h.status==='ok'?h:null)).catch(()=>setHealth(null));
+  const check=()=>requestApi(api+'/health',{signal:AbortSignal.timeout(5000)}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(h=>setHealth(h.status==='ok'?h:null)).catch(()=>setHealth(null));
   useEffect(()=>{mounted.current=true;void check();return ()=>{mounted.current=false}},[]);
   useEffect(()=>{
     if(!didMount.current){didMount.current=true;return}
@@ -88,15 +87,6 @@ export function InspectionPage(){
     };
     reader.readAsDataURL(f);
   }
-  function loadSample(){
-    reset();
-    setPart('side_panel');
-    setImage(api+'/sample.png');
-    setFileName(t.step1SampleLoaded);
-    setRoi([.1,.1,.9,.9]);
-    confirm(true);
-    setStep(2);
-  }
   function point(e:PointerEvent<HTMLDivElement>):[number,number]{
     const bounds=e.currentTarget.getBoundingClientRect();
     const clamp=(x:number)=>Math.max(0,Math.min(1,x));
@@ -111,8 +101,8 @@ export function InspectionPage(){
     if(!ready||busy||!confirmed||!roi||!image)return;
     setBusy(true);setJob(null);setError('');
     try{
-      const body=sample?{mode:'synthetic'}:{mode:'real',inspector:user?.name.slice(0,100),save:true,part,roi,confirmed,image:image.split(',')[1],...(health?.localizer ? {localizer:health.localizer} : {family:health?.family,pack:health?.pack})};
-      const response=await fetch(api+'/vision/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
+      const body={mode:'real',inspector:user?.name.slice(0,100),save:true,part,roi,confirmed,image:image.split(',')[1],localizer:health?.localizer};
+      const response=await requestApi(api+'/vision/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
       let current:Job=await response.json();
       if(!response.ok)throw Error(current.error||t.errUploadFailed);
       void reload();
@@ -124,7 +114,7 @@ export function InspectionPage(){
         if(current.state==='FAILED')throw Error(current.error||t.errAnalysisFailed);
         if(Date.now()>until)throw Error(t.errWorkerTimeout);
         await new Promise(resolve=>setTimeout(resolve,1500));
-        const r=await fetch(api+'/vision/jobs/'+current.job_id,{signal:AbortSignal.timeout(12000)});
+        const r=await requestApi(api+'/vision/jobs/'+current.job_id,{signal:AbortSignal.timeout(12000)});
         if(!r.ok)throw Error(t.errJobUnavailable);
         current=await r.json();
       }
@@ -179,7 +169,7 @@ export function InspectionPage(){
         <p className={small}>{t.stepOf(1,3)}</p>
         <h2 ref={headingRef} tabIndex={-1} className="font-display text-xl font-bold mt-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded">{t.step1Heading}</h2>
       </div>
-      <fieldset disabled={locked||sample} className="grid gap-3 sm:grid-cols-2">
+      <fieldset disabled={locked} className="grid gap-3 sm:grid-cols-2">
         <legend className="text-sm font-medium text-ink mb-2">{t.step1Legend}</legend>
         {['side_panel','front_mudguard'].map(p=><button
           key={p}
@@ -189,13 +179,13 @@ export function InspectionPage(){
           className={'flex items-center justify-between w-full text-left p-4 text-sm rounded-xl border transition-colors '+(part===p?'bg-brand-light border-brand font-semibold text-ink':'border-line bg-white hover:bg-canvas text-ink')}
         >{localizeTerm(p,language)}{part===p&&<Check size={16} aria-hidden="true" className="text-brand"/>}</button>)}
       </fieldset>
-      <p className="text-sm text-ink-secondary">{health?.localizer?t.localReviewHint:health?.family?`${t.step1AuthorizedPrefix} ${health.family}.`:t.step1NoPackInfo}</p>
+      <p className="text-sm text-ink-secondary">{health?.localizer?t.localReviewHint:t.step3NoWorker}</p>
 
       {image&&<div className="flex items-center gap-3 rounded-xl border border-line bg-canvas p-3">
         <img src={image} alt={t.step1PhotoSelectedAlt} className="h-14 w-14 rounded-lg object-cover border border-line shrink-0"/>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold truncate">{sample?t.step1SampleLoaded:(fileName||t.step1UploadedPhoto)}</p>
-          <p className="text-xs text-ink-secondary">{sample?t.sampleBadge:t.step1PhotoReady}</p>
+          <p className="text-sm font-semibold truncate">{(fileName||t.step1UploadedPhoto)}</p>
+          <p className="text-xs text-ink-secondary">{t.step1PhotoReady}</p>
         </div>
         <Button type="button" variant="ghost" size="sm" onClick={reset}>{t.step1Remove}</Button>
       </div>}
@@ -204,7 +194,6 @@ export function InspectionPage(){
 
       <div className="flex flex-wrap gap-3 pt-1">
         <Button type="button" variant={image?'outline':'primary'} disabled={busy} onClick={()=>file.current?.click()} leftIcon={<ImagePlus size={17}/>}>{image?t.step1ChangePhoto:t.step1UploadPhoto}</Button>
-        {health && health.sample!==false && <Button type="button" variant="soft" className="text-orange-800" disabled={!health||busy} onClick={loadSample} leftIcon={<FlaskConical size={16}/>}>{t.step1LoadSample}</Button>}
         {image&&<Button type="button" className="ml-auto" onClick={()=>goTo(2)} rightIcon={<ArrowRight size={16}/>}>{t.step1ContinueToRegion}</Button>}
       </div>
     </section>}
@@ -215,25 +204,22 @@ export function InspectionPage(){
           <p className={small}>{t.stepOf(2,3)} · {localizeTerm(part,language)}</p>
           <h2 ref={headingRef} tabIndex={-1} className="font-display text-xl font-bold mt-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded">{t.step2Heading}</h2>
         </div>
-        {sample&&<span className="text-xs font-semibold px-3 py-1 rounded-full bg-brand-light text-orange-800">{t.sampleBadge}</span>}
       </div>
       <div className="min-h-[320px] flex items-center justify-center rounded-xl border border-dashed border-neutral-300 bg-canvas overflow-hidden">
-        <div className="relative select-none touch-none max-w-full" style={{cursor:locked||sample?'default':'crosshair'}}
-          onPointerDown={e=>{if(locked||sample||e.button!==0)return;e.currentTarget.setPointerCapture(e.pointerId);start.current=point(e);confirm(false);setRoi(null)}}
+        <div className="relative select-none touch-none max-w-full" style={{cursor:locked?'default':'crosshair'}}
+          onPointerDown={e=>{if(locked||e.button!==0)return;e.currentTarget.setPointerCapture(e.pointerId);start.current=point(e);confirm(false);setRoi(null)}}
           onPointerMove={drag} onPointerUp={e=>{drag(e);start.current=null}} onPointerCancel={()=>{start.current=null}}>
           <img src={image} alt={t.inspEvidenceAlt} draggable={false} className="block max-w-full max-h-[55vh] w-auto h-auto" onError={()=>{reset();setError(t.errImageLoad)}} onLoad={e=>{if(e.currentTarget.naturalWidth*e.currentTarget.naturalHeight>20000000){reset();setError(t.errImageTooLarge)}}}/>
           {roi&&<div className="absolute border-2 border-brand pointer-events-none" style={{...rect(roi),boxShadow:'0 0 0 2000px #1114'}}/>}
         </div>
       </div>
-      <p className="text-sm text-ink-secondary">{sample?t.step2SampleHint:t.step2DragHint}</p>
+      <p className="text-sm text-ink-secondary">{t.step2DragHint}</p>
       {error&&<p role="alert" className="text-red-700 text-sm break-words">{error}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
         <Button type="button" variant="outline" disabled={busy} onClick={()=>goTo(1)} leftIcon={<ArrowLeft size={16}/>}>{t.back}</Button>
         <div className="flex flex-wrap gap-2">
-          {!sample&&!locked&&<Button type="button" variant="outline" onClick={()=>{setRoi([0,0,1,1]);confirm(false)}}>{t.fullImage}</Button>}
-          {sample
-            ?<Button type="button" onClick={()=>{confirm(true);setError('');setStep(3)}} rightIcon={<ArrowRight size={16}/>}>{t.continueToAnalysis}</Button>
-            :<Button type="button" disabled={!validRoi} onClick={()=>{confirm(true);setError('');setStep(3)}} rightIcon={<ArrowRight size={16}/>}>{confirmed?t.continueToAnalysis:t.confirmRegion}</Button>}
+          {!locked&&<Button type="button" variant="outline" onClick={()=>{setRoi([0,0,1,1]);confirm(false)}}>{t.fullImage}</Button>}
+          <Button type="button" disabled={!validRoi} onClick={()=>{confirm(true);setError('');setStep(3)}} rightIcon={<ArrowRight size={16}/>}>{confirmed?t.continueToAnalysis:t.confirmRegion}</Button>
         </div>
       </div>
     </section>}
@@ -244,7 +230,6 @@ export function InspectionPage(){
           <p className={small}>{t.stepOf(3,3)} · {localizeTerm(part,language)}</p>
           <h2 ref={headingRef} tabIndex={-1} className="font-display text-xl font-bold mt-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded">{result?t.step3ReviewHeading:t.step3Heading}</h2>
         </div>
-        {sample&&<span className="text-xs font-semibold px-3 py-1 rounded-full bg-brand-light text-orange-800">{t.sampleBadge}</span>}
       </div>
 
       {image&&<div className="flex items-center justify-center rounded-xl border border-line bg-canvas overflow-hidden">
@@ -258,7 +243,7 @@ export function InspectionPage(){
       {!result&&<div className="flex items-start gap-3 rounded-xl bg-canvas border border-line-subtle p-4">
         <Scan className="text-brand shrink-0 mt-0.5" size={24} aria-hidden="true"/>
         <div className="space-y-1">
-          <p className="text-sm font-medium text-ink">{busy?(job?.stage?localizeTerm(job.stage,language):t.step3Submitting):sample?t.step3SamplePrompt:!health?t.step3NoWorker:!ready?t.step3NoPack:t.step3Ready}</p>
+          <p className="text-sm font-medium text-ink">{busy?(job?.stage?localizeTerm(job.stage,language):t.step3Submitting):!health?t.step3NoWorker:!ready?t.step3NoPack:t.step3Ready}</p>
           {busy&&<p role="status" className="text-xs text-ink-secondary">{t.step3KeepOpen}</p>}
         </div>
       </div>}
@@ -280,7 +265,7 @@ export function InspectionPage(){
         <div className="flex flex-wrap gap-2">
           {!result&&<Button type="button" variant="ghost" disabled={busy} onClick={reset} leftIcon={<RotateCcw size={15}/>}>{t.startOver}</Button>}
           {!result
-            ?<Button type="button" disabled={!ready||!confirmed||!image} isLoading={busy} onClick={analyze} rightIcon={<ArrowRight size={16}/>}>{busy?t.analyzing:sample?t.analyzeSample:t.saveAndAnalyze}</Button>
+            ?<Button type="button" disabled={!ready||!confirmed||!image} isLoading={busy} onClick={analyze} rightIcon={<ArrowRight size={16}/>}>{busy?t.analyzing:t.saveAndAnalyze}</Button>
             :job&&<Link className="inline-flex items-center justify-center rounded-[12px] bg-brand hover:bg-brand-hover text-white font-medium text-[14px] h-11 px-5 shadow-brand-sm transition-colors" to={'/history?id='+job.job_id}>{t.openSavedInspection}</Link>}
         </div>
       </div>

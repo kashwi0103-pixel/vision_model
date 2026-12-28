@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -21,6 +21,7 @@ from PIL import Image
 from pydantic import BaseModel, Field, StrictFloat
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from backend import accounts
 from local_vision.adapter import Localizer
 from local_vision.validation import validate
 
@@ -38,6 +39,7 @@ def initialize():
     for folder in (IMAGES, AUDIO):
         folder.mkdir(parents=True, exist_ok=True)
     with closing(db()) as con, con:
+        accounts.initialize(con)
         con.execute("CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, body TEXT)")
         con.execute("CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, job_id TEXT, body TEXT)")
         for key, body in con.execute("SELECT id,body FROM jobs").fetchall():
@@ -54,6 +56,7 @@ def load_model():
 
 @asynccontextmanager
 async def lifespan(app):
+    app.state.db = db
     initialize()
     app.state.busy = threading.Lock()
     app.state.model = None
@@ -76,9 +79,13 @@ def save_job(job: dict) -> None:
         con.execute("INSERT INTO jobs VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET body=excluded.body", (job["job_id"], json.dumps(job, allow_nan=False)))
 
 
-def load_job(job_id: str) -> dict:
+# Jobs created before accounts were introduced belong to the local demo.
+OWNER = "COALESCE(json_extract(jobs.body, '$.owner_id'), 'guest')"
+
+
+def load_job(job_id: str, uid: str) -> dict:
     with closing(db()) as con:
-        row = con.execute("SELECT body FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        row = con.execute(f"SELECT body FROM jobs WHERE id=? AND {OWNER}=?", (job_id, uid)).fetchone()
     if not row:
         raise HTTPException(404, "Job not found")
     return json.loads(row[0])
@@ -90,8 +97,10 @@ def now() -> str:
 
 # -------------------------------------------------------------------- app ---
 app = FastAPI(title="AutoCheck Pro API", lifespan=lifespan)
+app.include_router(accounts.router)
 app.add_middleware(
     CORSMiddleware,
+    allow_credentials=True,
     allow_origins=ORIGINS,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
@@ -185,7 +194,7 @@ def process(job, image, bounds):
 
 
 @app.post("/vision/jobs", status_code=202)
-def create_job(req: JobRequest):
+def create_job(req: JobRequest, user=Depends(accounts.current)):
     model = require_model()
     if not app.state.busy.acquire(blocking=False):
         raise HTTPException(409, "Worker busy. Retry after the current inspection.")
@@ -196,7 +205,7 @@ def create_job(req: JobRequest):
             raise HTTPException(422, "Confirm the model and region. Use a JPEG or PNG up to 10 MiB and 20 MP. Select at least 32 pixels on both sides and an aspect ratio up to 4:1.")
         job_id, evidence_id = uuid.uuid4().hex, uuid.uuid4().hex
         job = dict(job_id=job_id, evidence_id=evidence_id, mode="real",
-                   inspector=req.inspector.strip(), part=part, roi=roi,
+                   owner_id=user["id"], inspector=user["name"], part=part, roi=roi,
                    pack="Local review", created=now(), state="QUEUED",
                    stage="Queued", result=None, error=None)
         image.save(IMAGES / f"{evidence_id}.png", compress_level=1)
@@ -209,15 +218,18 @@ def create_job(req: JobRequest):
 
 
 @app.get("/vision/jobs/{job_id}")
-def get_job(job_id: str):
-    return load_job(job_id)
+def get_job(job_id: str, user=Depends(accounts.current)):
+    return load_job(job_id, user["id"])
 
 
 @app.get("/vision/inspections")
-def inspections():
+def inspections(user=Depends(accounts.current)):
     with closing(db()) as con:
-        jobs = [json.loads(r[0]) for r in con.execute("SELECT body FROM jobs ORDER BY json_extract(body, '$.created') DESC")]
-        notes = con.execute("SELECT job_id, body FROM notes ORDER BY rowid").fetchall()
+        params = (user["id"],)
+        jobs = [json.loads(r[0]) for r in con.execute(
+            f"SELECT body FROM jobs WHERE {OWNER}=? ORDER BY json_extract(body, '$.created') DESC", params)]
+        notes = con.execute(f"""SELECT job_id, notes.body FROM notes JOIN jobs ON jobs.id=notes.job_id
+                                WHERE {OWNER}=? ORDER BY notes.rowid""", params).fetchall()
     by_job = {}
     for key, body in notes:
         by_job.setdefault(key, []).append(json.loads(body))
@@ -227,7 +239,12 @@ def inspections():
 
 
 @app.get("/vision/evidence/{evidence_id}")
-def evidence(evidence_id: str):
+def evidence(evidence_id: str, user=Depends(accounts.current)):
+    with closing(db()) as con:
+        row = con.execute(f"SELECT 1 FROM jobs WHERE {OWNER}=? AND json_extract(body, '$.evidence_id')=?",
+                          (user["id"], evidence_id)).fetchone()
+    if not row:
+        raise HTTPException(404, "Image not found")
     path = IMAGES / f"{evidence_id}.png"
     if not evidence_id.isalnum() or not path.is_file():
         raise HTTPException(404, "Image not found")
@@ -235,8 +252,8 @@ def evidence(evidence_id: str):
 
 
 @app.post("/vision/notes", status_code=201)
-def add_note(req: NoteRequest):
-    if load_job(req.job_id)["state"] != "COMPLETED":
+def add_note(req: NoteRequest, user=Depends(accounts.current)):
+    if load_job(req.job_id, user["id"])["state"] != "COMPLETED":
         raise HTTPException(409, "Wait until the inspection is complete")
     if req.kind == "note" and req.decision:
         raise HTTPException(400, "Only reviews may include decisions")
@@ -273,9 +290,10 @@ def add_note(req: NoteRequest):
 
 
 @app.get("/vision/audio/{note_id}")
-def audio(note_id: str):
+def audio(note_id: str, user=Depends(accounts.current)):
     with closing(db()) as con:
-        row = con.execute("SELECT body FROM notes WHERE id = ?", (note_id,)).fetchone()
+        row = con.execute(f"""SELECT notes.body FROM notes JOIN jobs ON jobs.id=notes.job_id
+                              WHERE notes.id=? AND {OWNER}=?""", (note_id, user["id"])).fetchone()
     mime = json.loads(row[0])["mime"] if row else None
     if not mime or not note_id.isalnum() or not (AUDIO / note_id).is_file():
         raise HTTPException(404, "Audio not found")

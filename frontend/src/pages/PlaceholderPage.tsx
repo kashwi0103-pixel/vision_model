@@ -1,4 +1,6 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
+import { requestApi, visionBase } from '../services/api/visionBase';
+import { useInspections } from '../context/InspectionContext';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Settings, HelpCircle, Globe } from 'lucide-react';
 import { Card } from '../components/ui/Card';
@@ -16,6 +18,18 @@ export const PlaceholderPage: React.FC<WorkspaceInfoPageProps> = ({ kind }) => {
   const { language, setLanguage, t } = useLanguage();
 
   const isSettings = kind === 'settings';
+  const {records, error, loading, reload} = useInspections();
+  const [status, setStatus] = useState<string | null>(null);
+  async function check() {
+    setStatus(null);
+    try {
+      const res = await requestApi(visionBase + '/health', {signal:AbortSignal.timeout(5000)});
+      if (!res.ok) throw Error();
+      const health = await res.json();
+      setStatus([health.backend === 'fastapi' && 'FastAPI', health.localizer].filter(Boolean).join(' · '));
+    } catch { setStatus(''); }
+  }
+  useEffect(() => { if (isSettings) void check(); }, [isSettings]);
   const Icon = isSettings ? Settings : HelpCircle;
   const title = isSettings ? t.settingsTitle : t.helpTitle;
   const description = isSettings ? t.settingsDescription : t.helpDescription;
@@ -86,6 +100,19 @@ export const PlaceholderPage: React.FC<WorkspaceInfoPageProps> = ({ kind }) => {
                   {t.settingsLangHindi}
                 </button>
               </div>
+            </div>
+          )}
+
+          {isSettings && (
+            <div className="mt-5 flex flex-wrap items-center gap-3 justify-between border-b border-line pb-5">
+              <div aria-live="polite">
+                <p className="font-medium text-sm">{status === null ? '…' : status ? t.workerOnline : t.step3NoWorker}</p>
+                <p className="text-sm text-ink-secondary">{status}</p>
+                <p className="text-xs text-ink-secondary mt-1">{error ? t.recordsRefreshError : loading ? t.recordsLoading : t.recordsCountLabel(records.length)}</p>
+              </div>
+              <Button variant="outline" disabled={status === null} onClick={() => {void check(); void reload();}}>
+                {status === '' ? t.workerReconnect : t.refreshRecordsAria}
+              </Button>
             </div>
           )}
 

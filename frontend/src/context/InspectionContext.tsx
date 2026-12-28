@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { visionBase } from '../services/api/visionBase';
+import { requestApi, visionBase } from '../services/api/visionBase';
 import type { RecordStatus } from '../types/inspection';
 
 type Box=[number,number,number,number];
@@ -40,7 +40,7 @@ export function InspectionProvider({children}: {children: ReactNode}) {
   const reload = useCallback(async () => {
     const id = ++sequence.current;
     try {
-      const response = await fetch(visionBase + '/vision/inspections', {signal: AbortSignal.timeout(8000)});
+      const response = await requestApi(visionBase + '/vision/inspections', {signal: AbortSignal.timeout(8000)});
       if (!response.ok) throw Error();
       const items: RecordItem[] = await response.json();
       if (id === sequence.current) {

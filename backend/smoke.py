@@ -1,6 +1,7 @@
 """API test using a real authorized image, the GPU and a temporary archive."""
 import base64
 import os
+import secrets
 from pathlib import Path
 import sys
 import tempfile
@@ -17,6 +18,12 @@ def smoke(photo):
             health = client.get('/health')
             assert health.status_code == 200, health.text
             print(health.json(), flush=True)
+            assert client.get('/vision/inspections').status_code == 401
+            credentials = dict(email='inspector@example.invalid', password=secrets.token_urlsafe(16))
+            registration = dict(**credentials, name='Integration test', role='Field Inspector')
+            assert client.post('/auth/signup', json=registration).status_code == 201
+            assert client.post('/auth/signup', json=registration).status_code == 409
+            uid = client.get('/auth/me').json()['id']
             assert client.get('/vision/inspections').json() == []
             assert client.get('/vision/inspections', headers={'origin':'https://example.org'}).status_code == 403
             assert client.options('/vision/jobs', headers={'origin':'http://localhost:5173',
@@ -59,11 +66,22 @@ def smoke(photo):
                 print(part,roi,'OK',flush=True)
             assert len(client.get('/vision/inspections').json())==2
             from .main import initialize, save_job
-            save_job(dict(job_id='interrupted', state='RUNNING'))
+            save_job(dict(job_id='interrupted', state='RUNNING', owner_id=uid))
             initialize()
             assert client.get('/vision/jobs/interrupted').json()['state'] == 'FAILED'
             assert client.get('/vision/jobs/' + job['job_id']).json()['result'] == result
             print('Archive recovery OK', flush=True)
+            assert client.post('/auth/logout', json={}).status_code == 200
+            assert client.get('/auth/me').status_code == 401
+            assert client.post('/auth/login', json=credentials | dict(password=secrets.token_hex())).status_code == 401
+            assert client.post('/auth/demo', json={}).json()['isDemo']
+            assert client.get('/vision/inspections').json() == []
+            assert client.get('/vision/jobs/' + job['job_id']).status_code == 404
+            assert client.get('/vision/evidence/' + job['evidence_id']).status_code == 404
+            assert client.post('/vision/notes', json=review).status_code == 404
+            assert client.post('/auth/login', json=credentials).json()['id'] == uid
+            assert client.get('/vision/jobs/' + job['job_id']).json()['result'] == result
+            print('Login and archive isolation OK', flush=True)
 
 
 if __name__=='__main__':

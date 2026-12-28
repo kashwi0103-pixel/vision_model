@@ -1,11 +1,11 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { requestApi, visionBase } from '../services/api/visionBase';
 
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
   role: string;
-  hub: string;
   initials: string;
   isDemo: boolean;
 }
@@ -13,129 +13,64 @@ export interface AuthUser {
 interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
-  loginDemo: () => void;
-  loginWithEmail: (email: string, remember: boolean) => void;
-  signup: (name: string, email: string, role: string) => void;
-  logout: () => void;
-}
-
-const STORAGE_KEY = 'autocheck_pro_user';
-
-const DEMO_USER: AuthUser = {
-  id: 'WRK-104',
-  name: 'Rohan Sharma',
-  email: 'rohan.sharma@autocheckpro.in',
-  role: 'Field Inspector',
-  hub: 'Bengaluru North Hub',
-  initials: 'RS',
-  isDemo: false,
-};
-
-function readInitialUser(): AuthUser | null {
-  try {
-    const raw =
-      window.localStorage.getItem(STORAGE_KEY) ||
-      window.sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as AuthUser;
-  } catch {
-    return null;
-  }
+  loading: boolean;
+  loginDemo: () => Promise<void>;
+  loginWithEmail: (email: string, password: string, remember: boolean) => Promise<void>;
+  signup: (name: string, email: string, role: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AuthUser | null>(readInitialUser);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const persist = (next: AuthUser, remember: boolean) => {
-    setUser(next);
-    window.localStorage.removeItem(STORAGE_KEY);
-    window.sessionStorage.removeItem(STORAGE_KEY);
-    const store = remember ? window.localStorage : window.sessionStorage;
-    store.setItem(STORAGE_KEY, JSON.stringify(next));
-  };
+  useEffect(() => {
+    let active = true;
+    const expire = () => setUser(null);
+    const sync = (event: StorageEvent) => {
+      if (event.key === 'autocheck_session_changed') window.location.reload();
+    };
+    window.addEventListener('session-expired', expire);
+    window.addEventListener('storage', sync);
+    requestApi(visionBase + '/auth/me', { signal: AbortSignal.timeout(8000) })
+      .then(r => r.ok ? r.json() : null)
+      .then(profile => { if (active) setUser(profile); })
+      .catch(() => { if (active) setUser(null); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => {
+      active = false;
+      window.removeEventListener('session-expired', expire);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
-  const loginDemo = () => {
-    persist(DEMO_USER, true);
-  };
+  async function change(action: string, data: object = {}) {
+    const res = await requestApi(visionBase + '/auth/' + action, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data), signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    setUser(action === 'logout' ? null : await res.json());
+    try {
+      localStorage.removeItem('autocheck_pro_user');
+      sessionStorage.removeItem('autocheck_pro_user');
+      localStorage.setItem('autocheck_session_changed', String(Date.now()));
+    } catch { /* Cookies still carry the session when storage is disabled. */ }
+  }
 
-  const loginWithEmail = (email: string, remember: boolean) => {
-    const localPart = email.split('@')[0] || 'Inspector';
-    const prettyName = localPart
-      .replace(/[._-]+/g, ' ')
-      .split(' ')
-      .filter(Boolean)
-      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-      .join(' ');
-    const initials = prettyName
-      .split(' ')
-      .slice(0, 2)
-      .map((p) => p.charAt(0).toUpperCase())
-      .join('');
-
-    persist(
-      {
-        id: 'WRK-105',
-        name: prettyName || 'Field Inspector',
-        email,
-        role: 'Field Inspector',
-        hub: 'Bengaluru North Hub',
-        initials: initials || 'FI',
-        isDemo: false,
-      },
-      remember
-    );
-  };
-
-  const signup = (name: string, email: string, role: string) => {
-    const trimmed = name.trim();
-    const initials = trimmed
-      .split(' ')
-      .slice(0, 2)
-      .map((p) => p.charAt(0).toUpperCase())
-      .join('');
-
-    persist(
-      {
-        id: 'WRK-NEW',
-        name: trimmed,
-        email,
-        role: role || 'Field Inspector',
-        hub: 'Bengaluru North Hub',
-        initials: initials || 'AC',
-        isDemo: false,
-      },
-      true
-    );
-  };
-
-  const logout = () => {
-    setUser(null);
-    window.localStorage.removeItem(STORAGE_KEY);
-    window.sessionStorage.removeItem(STORAGE_KEY);
-  };
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isAuthenticated: Boolean(user),
-        loginDemo,
-        loginWithEmail,
-        signup,
-        logout,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{
+    user, loading, isAuthenticated: Boolean(user),
+    loginDemo: () => change('demo'),
+    loginWithEmail: (email, password, remember) => change('login', {email, password, remember}),
+    signup: (name, email, role, password) => change('signup', {name, email, role, password}),
+    logout: () => change('logout'),
+  }}>{children}</AuthContext.Provider>;
 };
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error('useAuth must be used inside AuthProvider');
-  }
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;
 }

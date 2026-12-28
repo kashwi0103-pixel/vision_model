@@ -53,12 +53,21 @@ export const SignupPage: React.FC = () => {
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [busy, setBusy] = useState(false);
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
-    signup(name, email.trim(), role);
-    showToast(t.toastAccountCreated, 'success');
-    navigate('/dashboard');
+    if (busy || !validate()) return;
+    setBusy(true);
+    try {
+      await signup(name.trim(), email.trim(), role, password);
+      showToast(t.toastAccountCreated, 'success');
+      navigate('/dashboard', {replace:true});
+    } catch (err) {
+      const taken = err instanceof Error && err.message === '409';
+      showToast(taken
+        ? (language === 'hi' ? 'यह ईमेल पहले से पंजीकृत है।' : 'This email already has a local account.')
+        : (language === 'hi' ? 'जानकारी और स्थानीय सर्वर जाँचें।' : 'Check your details and local server.'), 'error');
+    } finally { setBusy(false); }
   };
 
   return (
@@ -161,7 +170,7 @@ export const SignupPage: React.FC = () => {
                 {t.authFullName}
               </label>
               <input
-                id="signup-name"
+                id="signup-name" maxLength={80}
                 type="text"
                 value={name}
                 onChange={(e) => {
@@ -180,7 +189,7 @@ export const SignupPage: React.FC = () => {
                   {t.authWorkEmail}
                 </label>
                 <input
-                  id="signup-email"
+                  id="signup-email" maxLength={254}
                   type="email"
                   value={email}
                   onChange={(e) => {
@@ -216,7 +225,7 @@ export const SignupPage: React.FC = () => {
               </label>
               <div className="relative">
                 <input
-                  id="signup-password"
+                  id="signup-password" maxLength={256} autoComplete="new-password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => {
@@ -243,7 +252,7 @@ export const SignupPage: React.FC = () => {
                 {t.authConfirmPassword}
               </label>
               <input
-                id="signup-confirm"
+                id="signup-confirm" maxLength={256} autoComplete="new-password"
                 type={showPassword ? 'text' : 'password'}
                 value={confirmPassword}
                 onChange={(e) => {
@@ -276,7 +285,7 @@ export const SignupPage: React.FC = () => {
 
             <div className="pt-2">
               <Button
-                type="submit"
+                type="submit" isLoading={busy}
                 fullWidth
                 size="lg"
                 rightIcon={<ArrowRight className="w-4 h-4" />}

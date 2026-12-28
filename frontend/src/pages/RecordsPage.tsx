@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { localizeDateTime, localizeTerm } from '../i18n/translations';
 
-import { visionBase } from '../services/api/visionBase';
+import { requestApi, visionBase } from '../services/api/visionBase';
 
 const api=visionBase+'/vision';
 const card='bg-white rounded-card border border-line shadow-card p-5';
@@ -66,7 +66,7 @@ function Entry({job,review,reload}:{job:RecordItem;review:boolean;reload:()=>voi
       const data=audio?await new Promise<string>((resolve,reject)=>{
         const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(audio);
       }):undefined;
-      const res=await fetch(api+'/notes',{method:'POST',headers:{'Content-Type':'application/json'},
+      const res=await requestApi(api+'/notes',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({job_id:job.job_id,author,text,kind:review?'review':'note',decision:review?decision:'',audio:data,mime:audio?.type})});
       if(!res.ok)throw Error();
       setAudio(null);setText('');setMessage(t.msgSavedLocally);reload();
@@ -161,8 +161,8 @@ export function RecordsPage(){
     '/history':t.recordsTitleHistory,
   };
   const list=records.filter(r=>(path==='/history'||r.state==='COMPLETED')&&
-    (filter==='all'||(filter==='reviewed'?reviewed(r):filter==='pending'?reviewState(r)==='pending_review':r.mode===filter))&&
-    [r.job_id,r.evidence_id,localizeTerm(r.part,language),localizeTerm(r.result?.status||r.state,language),r.mode].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+    (filter==='all'||(filter==='reviewed'?reviewed(r):filter==='retake'?reviewState(r)==='retake_required':filter==='pending'?reviewState(r)==='pending_review':r.mode===filter))&&
+    [r.job_id,r.evidence_id,r.inspector,localizeTerm(r.part,language),localizeTerm(r.result?.status||r.state,language),r.mode].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const selected=list.find(r=>r.job_id===id)||(!id||search||filter!=='all'?list[0]:undefined);
   return <div className="space-y-5">
     <style>{'@media print { @page {margin:14mm;} body {background:white!important;print-color-adjust:exact;} body * {visibility:hidden;} #inspection-report,#inspection-report * {visibility:visible;} #inspection-report {position:absolute;top:0;left:0;width:100%;} #inspection-report img {max-height:270px;} aside,header,nav {display:none!important;} }'}</style>
@@ -175,7 +175,7 @@ export function RecordsPage(){
       <div className={card+' space-y-3 print:hidden'}>
         <div className="flex items-center justify-between"><strong>{t.recordsCountLabel(list.length)}</strong><button type="button" aria-label={t.refreshRecordsAria} onClick={reload}><RefreshCw size={16}/></button></div>
         <div className="flex items-center gap-2"><Search size={17}/><input className={field} placeholder={t.recordsSearchPlaceholder} value={search} onChange={e=>searchFor(e.target.value)}/></div>
-        <select aria-label={t.filterRecordsAria} className={field} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">{t.filterAll}</option><option value="pending">{t.filterPending}</option><option value="reviewed">{t.filterReviewed}</option><option value="synthetic">{t.filterSample}</option><option value="real">{t.filterReal}</option></select>
+        <select aria-label={t.filterRecordsAria} className={field} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">{t.filterAll}</option><option value="pending">{t.filterPending}</option><option value="reviewed">{t.filterReviewed}</option><option value="retake">{t.statusNeedsRecapture}</option><option value="real">{t.filterReal}</option></select>
         <div className="space-y-2 max-h-[54vh] overflow-y-auto">
           {list.map(r=><Link key={r.job_id} to={path+'?id='+r.job_id} className={'block rounded-xl border p-3 text-sm '+(selected===r?'border-brand bg-brand-light':'border-line hover:bg-canvas')}>
             <span className="flex items-center justify-between font-semibold">{localizeTerm(r.part,language)} · #{short(r)}<ArrowRight size={15}/></span>

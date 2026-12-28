@@ -11,11 +11,13 @@ This checkout needs the team's separately installed vision-engine runtime, inclu
 1. Put this checkout beside the installed `vision-engine` folder, or set `VISION_ENGINE_ROOT` to that folder. The launcher uses its `.venv\Scripts\python.exe` unless you set `VISION_PYTHON`.
 2. Install the backend dependencies once in that same environment. From the repository root in PowerShell run `uv pip install --python ..\vision-engine\.venv\Scripts\python.exe -r backend/requirements.txt`. Adjust the interpreter path for a custom install. The prepared laptop already has these packages.
 3. Double-click **Start Vision.cmd**. The first build needs Node.js and npm if `frontend/dist` is absent. Close any earlier worker using port 8766.
-4. Wait for the model name, then open [AutoCheck](http://127.0.0.1:8766/inspections/new). Use Quick Inspector Sign In if asked. The worker badge shows the loaded model. After frontend edits, run `npm.cmd run build` in `frontend` to refresh the built app.
+4. Wait for the model name, then open [AutoCheck](http://127.0.0.1:8766/inspections/new). Create a local account for your own inspections or use Quick Inspector Sign In for a shared demo. The worker badge shows the loaded model. After frontend edits, run `npm.cmd run build` in `frontend` to refresh the built app.
 
 ## Local data and access
 
-Keep this demo on one trusted computer. Quick sign-in and role selection are frontend conveniences. The API has no account authentication or role enforcement. Settings and help are demo screens. Audio notes are recordings only. Only submit authorized photos and notes.
+Keep this app on a trusted computer. **Create Account** registers a local email and password. The server stores a salted scrypt password hash. There is no email verification or email recovery service. Old frontend-only profiles have no server account. Each account has its own archive. To review an inspection, open Expert Review in the same account. Roles and note authors are descriptive labels. Cross-account review and role permissions are outside this local build.
+
+**Quick Inspector Sign In** opens a shared demo archive, including any previous FastAPI jobs without an owner. Anyone on the computer can open it. Use only authorized, non-sensitive demo material. Audio notes are recordings. Settings shows live model health and the record count. Help includes capture and review instructions.
 
 FastAPI stores the SQLite database (`app.db`), images and voice recordings unencrypted under `backend/data`. Set `AUTOCHECK_DATA_DIR` before startup to change this location. Keep the directory private and back it up as a unit with the app stopped. The previous standalone worker's `data/inspections.sqlite3` remains separate. There is no automatic import.
 
@@ -26,6 +28,16 @@ Run `python -m backend.main` from the repo root with the vision environment acti
 For hot reload use `npm.cmd ci` and `npm.cmd run dev` in `frontend` and visit http://127.0.0.1:5173. Vite connects to port 8766. The built UI uses its own origin. Override `VITE_VISION_API_URL` in `frontend/.env.local` only for a different compatible API base, omitting the trailing `/vision`. Restart Vite or rebuild after changes.
 
 ## API
+
+Keep the HTTP-only cookie returned by the local server for every `/vision` request, including evidence and audio. Use the same hostname for the UI and API. Send JSON with all POST requests. The API uses the session profile for the inspector. Requests without a session return 401. Records owned by a different account return 404.
+
+| Request | Contract |
+| --- | --- |
+| POST /auth/signup | Send name, email, password (8–256 characters) and role (Field Inspector, Expert Reviewer or Hub Supervisor). Creates an account and starts a session. |
+| POST /auth/login | Send email, password and optional boolean remember. Sessions expire after 12 hours or 30 days with remember enabled. |
+| POST /auth/demo | Send `{}` to start a shared Quick Inspector session. |
+| GET /auth/me | Current profile. |
+| POST /auth/logout | Send `{}` to revoke the current session. |
 
 | Request | Contract |
 | --- | --- |
@@ -40,7 +52,7 @@ The worker accepts JPEG or PNG up to 10 MiB and 20 megapixels. Select a region a
 
 ## Verify the real model
 
-Run this from the repository root in PowerShell with the model worker stopped to free GPU memory. Use an authorized photo. The test checks both parts, evidence, notes, reviews and restart recovery in a temporary archive.
+Run this from the repository root in PowerShell with the model worker stopped to free GPU memory. Use an authorized photo. The test checks account separation, sign-in, both parts, evidence, notes, reviews and restart recovery in a temporary archive.
 
 ```powershell
 $env:VISION_ENGINE_ROOT = (Resolve-Path ..\vision-engine).Path

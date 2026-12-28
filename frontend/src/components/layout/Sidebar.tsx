@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { Logo } from '../brand/Logo';
+import { useToast } from '../ui/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { cn } from '../../lib/utils';
@@ -33,7 +34,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
 }) => {
   const { logout } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const {showToast} = useToast();
   const navigate = useNavigate();
 
   const primaryNav = [
@@ -50,9 +52,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { to: '/help', label: t.helpSupport, icon: HelpCircle },
   ];
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
+  const handleLogout = async () => {
+    try {
+      await logout();
+      navigate('/login', {replace:true});
+    } catch {
+      showToast(language === 'hi' ? 'लॉग आउट नहीं हुआ। सर्वर जाँचें।' : 'Sign out failed. Check the local server.', 'error');
+    }
   };
 
   const navContent = (isCompact: boolean) => (

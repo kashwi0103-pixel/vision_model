@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ArrowRight, ShieldCheck, CheckCircle2, Globe } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Logo } from '../components/brand/Logo';
@@ -16,49 +16,42 @@ export const LoginPage: React.FC = () => {
   const { language, setLanguage, t } = useLanguage();
   const { showToast } = useToast();
 
-  const [email, setEmail] = useState('rohan.sharma@autocheckpro.in');
-  const [password, setPassword] = useState('inspector123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
-  const [showForgot, setShowForgot] = useState(false);
-  const [forgotSent, setForgotSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const from = useLocation().state?.from;
+  const target = typeof from === 'string' && /^\/[a-z-]/.test(from) ? from : '/dashboard';
 
   const validate = () => {
     const next: { email?: string; password?: string } = {};
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       next.email = t.authErrEmail;
     }
-    if (!password || password.length < 6) {
-      next.password = t.authErrPassword;
+    if (!password || password.length < 8) {
+      next.password = t.authErrPassword8;
     }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validate()) return;
-    loginWithEmail(email.trim(), remember);
-    showToast(t.toastSignedIn, 'success');
-    navigate('/dashboard');
-  };
-
-  const handleQuickSignIn = () => {
-    loginDemo();
-    showToast(t.toastQuickSignedIn, 'info');
-    navigate('/dashboard');
-  };
-
-  const handleForgotSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setErrors({ email: t.authErrResetEmail });
-      return;
-    }
-    setForgotSent(true);
-    showToast(t.toastResetSent, 'info');
-  };
+  async function signIn(demo: boolean) {
+    if (busy || (!demo && !validate())) return;
+    setBusy(true);
+    try {
+      if (demo) await loginDemo();
+      else await loginWithEmail(email.trim(), password, remember);
+      showToast(demo ? t.toastQuickSignedIn : t.toastSignedIn, 'success');
+      navigate(target, {replace:true});
+    } catch (err) {
+      const invalid = err instanceof Error && err.message === '401';
+      showToast(invalid
+        ? (language === 'hi' ? 'ईमेल या पासवर्ड गलत है।' : 'Incorrect email or password.')
+        : (language === 'hi' ? 'स्थानीय सर्वर की जाँच करें।' : 'Check the local server and try again.'), 'error');
+    } finally { setBusy(false); }
+  }
 
   return (
     <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-2 bg-surface">
@@ -165,15 +158,14 @@ export const LoginPage: React.FC = () => {
 
           <div className="mb-7">
             <h1 className="font-display text-[30px] font-bold text-ink tracking-tight">
-              {showForgot ? t.authResetPassword : t.authWelcomeBack}
+              {t.authWelcomeBack}
             </h1>
             <p className="mt-1.5 text-[14.5px] text-ink-secondary">
-              {showForgot ? t.authResetDesc : t.authSignInDesc}
+              {t.authSignInDesc}
             </p>
           </div>
 
-          {!showForgot ? (
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <form onSubmit={e => { e.preventDefault(); void signIn(false); }} className="space-y-4" noValidate>
               <div>
                 <label
                   htmlFor="login-email"
@@ -182,7 +174,7 @@ export const LoginPage: React.FC = () => {
                   {t.authWorkEmail}
                 </label>
                 <input
-                  id="login-email"
+                  id="login-email" autoComplete="username" maxLength={254}
                   type="email"
                   value={email}
                   onChange={(e) => {
@@ -206,7 +198,7 @@ export const LoginPage: React.FC = () => {
                 </label>
                 <div className="relative">
                   <input
-                    id="login-password"
+                    id="login-password" autoComplete="current-password" maxLength={256}
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => {
@@ -240,21 +232,11 @@ export const LoginPage: React.FC = () => {
                   />
                   {t.authRememberMe}
                 </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowForgot(true);
-                    setForgotSent(false);
-                  }}
-                  className="text-[13.5px] font-medium text-brand hover:text-brand-hover transition-colors"
-                >
-                  {t.authForgotPassword}
-                </button>
               </div>
 
               <div className="pt-2 space-y-3">
                 <Button
-                  type="submit"
+                  type="submit" disabled={busy}
                   fullWidth
                   size="lg"
                   rightIcon={<ArrowRight className="w-4 h-4" />}
@@ -276,57 +258,12 @@ export const LoginPage: React.FC = () => {
                   variant="soft"
                   fullWidth
                   size="md"
-                  onClick={handleQuickSignIn}
+                  disabled={busy} onClick={() => void signIn(true)}
                 >
                   {t.authQuickSignIn}
                 </Button>
               </div>
             </form>
-          ) : (
-            <form onSubmit={handleForgotSubmit} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="forgot-email"
-                  className="block text-[13px] font-medium text-ink mb-1.5"
-                >
-                  {t.authWorkEmail}
-                </label>
-                <input
-                  id="forgot-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    setErrors({});
-                  }}
-                  placeholder={t.authEmailPlaceholder}
-                  className="w-full h-11 px-3.5 rounded-[12px] border border-line bg-surface text-[14px] text-ink focus:border-brand focus:ring-2 focus:ring-brand/15 outline-none transition"
-                />
-                {errors.email && (
-                  <p className="mt-1.5 text-[12.5px] text-status-error">{errors.email}</p>
-                )}
-              </div>
-
-              {forgotSent && (
-                <div className="p-3.5 rounded-[12px] bg-status-successBg border border-emerald-200 text-[13px] text-emerald-800">
-                  {t.authResetSentPrefix} <strong>{email}</strong>. {t.authResetSentSuffix}
-                </div>
-              )}
-
-              <Button type="submit" fullWidth size="lg">
-                {t.authSendResetLink}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                fullWidth
-                onClick={() => setShowForgot(false)}
-              >
-                {t.authBackToSignIn}
-              </Button>
-            </form>
-          )}
-
           <p className="mt-7 text-center text-[14px] text-ink-secondary">
             {t.authNoAccount}{' '}
             <Link
