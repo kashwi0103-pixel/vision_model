@@ -6,7 +6,9 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { localizeDateTime, localizeTerm } from '../i18n/translations';
 
-const api='http://127.0.0.1:8766/vision';
+import { visionBase } from '../services/api/visionBase';
+
+const api=visionBase+'/vision';
 const card='bg-white rounded-card border border-line shadow-card p-5';
 const field='w-full rounded-xl border border-line bg-white px-3 py-2 text-sm focus:outline-orange-400';
 const muted='text-sm text-ink-secondary';
@@ -123,7 +125,7 @@ function Detail({item,path,reload}:{item:RecordItem;path:string;reload:()=>void}
           <div><h3 className="font-semibold">{t.visibilityLabel}</h3><p>{localizeTerm(result.observability,language)}</p><p className="text-ink-secondary">{result.quality_reasons.map(q=>localizeTerm(q,language)).join(' · ')}</p></div>
           <h3 className="font-semibold">{t.visualFindingsLabel}</h3>
           {!result.observations.length&&<p>{t.noLocalizedFinding}</p>}
-          {result.observations.map((o,i)=><div key={o.finding_id}><b>{i+1}. {localizeTerm(o.label,language)}</b><p>{t.unconfirmedPrefix} · {o.finding_id}</p><p className="break-words text-ink-secondary">{t.referencesLabel}: {o.reference_ids.join(', ')}</p></div>)}
+          {result.observations.map((o,i)=><div key={o.finding_id}><b>{i+1}. {localizeTerm(o.label,language)}</b><p>{t.unconfirmedPrefix} · {o.finding_id}</p>{o.reference_ids.length>0&&<p className="break-words text-ink-secondary">{t.referencesLabel}: {o.reference_ids.join(', ')}</p>}</div>)}
         </div>
       </div>
       <div className="border-t border-line pt-3 text-xs leading-5 text-ink-secondary break-all">

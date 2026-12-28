@@ -166,6 +166,7 @@ export interface Translations {
   step1Heading: string;
   step1Legend: string;
   step1AuthorizedPrefix: string;
+  localReviewHint: string;
   step1NoPackInfo: string;
   step1PhotoSelectedAlt: string;
   step1UploadedPhoto: string;
@@ -464,6 +465,7 @@ export const translations: Record<AppLanguage, Translations> = {
     stepOf: (current, total) => `Step ${current} of ${total}`,
     step1Heading: 'Select part & upload photo',
     step1Legend: 'Which part are you inspecting?',
+    localReviewHint: 'Upload an authorized two-wheeler photo. The model suggests three areas to check, even on healthy surfaces. A person must confirm any damage.',
     step1AuthorizedPrefix: 'Use only authorized photos of',
     step1NoPackInfo:
       'No approved task pack loaded. You can preview your own photo or try the sample test image.',
@@ -767,6 +769,7 @@ export const translations: Record<AppLanguage, Translations> = {
     stepOf: (current, total) => `चरण ${current} / ${total}`,
     step1Heading: 'भाग चुनें और फोटो अपलोड करें',
     step1Legend: 'आप किस भाग का निरीक्षण कर रहे हैं?',
+    localReviewHint: 'दो पहिया वाहन की अधिकृत फ़ोटो अपलोड करें। मॉडल सही सतह पर भी जाँच के लिए तीन जगह दिखाता है। नुकसान की पुष्टि इंसान को करनी होगी।',
     step1AuthorizedPrefix: 'केवल इसके अधिकृत फोटो का उपयोग करें:',
     step1NoPackInfo:
       'कोई अनुमोदित टास्क पैक लोड नहीं है। आप अपना फोटो देख सकते हैं या नमूना परीक्षण छवि आज़मा सकते हैं।',
@@ -945,6 +948,11 @@ const hiTerms: Record<string, string> = {
   follow_up: 'अनुवर्ती कार्रवाई',
   'follow up': 'अनुवर्ती कार्रवाई',
   retake: 'पुनः फोटो',
+  review_location: 'जाँच की जगह',
+  inspect_highlighted_areas: 'चिह्नित जगहों को जाँचें',
+  healthy_surfaces_also_receive_suggestions: 'सही सतहों पर भी सुझाव मिलते हैं',
+  not_assessed: 'आकलन नहीं हुआ',
+  analyzing_selected_region: 'चुने हुए क्षेत्र की जाँच हो रही है',
   review_required: 'समीक्षा आवश्यक',
   'review required': 'समीक्षा आवश्यक',
   needs_recapture: 'पुनः फोटो आवश्यक',

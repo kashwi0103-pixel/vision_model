@@ -1,3 +1,4 @@
+import { visionBase as api } from '../services/api/visionBase';
 import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Aperture, ArrowLeft, ArrowRight, Check, ImagePlus, Scan, RotateCcw, FlaskConical } from 'lucide-react';
@@ -7,12 +8,12 @@ import { localizeTerm } from '../i18n/translations';
 
 type Box = [number,number,number,number];
 type Step = 1 | 2 | 3;
-type Health = {family:string|null; pack:string|null};
+type Health = {family:string|null; pack:string|null; localizer?:string; sample?:boolean};
 type Job = {job_id:string; evidence_id:string; mode:string; state:string; stage:string; error:string|null; result:null|{
-  status:string; quality_reasons:string[]; next_capture:{action:string;reason:string};
+  status:string; pipeline_version?:string; quality_reasons:string[]; next_capture:{action:string;reason:string};
   observations:{finding_id:string;label:string;bbox_original_normalized:Box;reference_ids:string[]}[]
 }};
-const api='http://127.0.0.1:8766';
+
 const rect=([l,t,r,b]:Box)=>({left:l*100+'%',top:t*100+'%',width:(r-l)*100+'%',height:(b-t)*100+'%'});
 const panel='rounded-card border border-line bg-white shadow-card p-6';
 const small='text-xs font-semibold uppercase tracking-wider text-ink-secondary';
@@ -37,7 +38,7 @@ export function InspectionPage(){
   const sample=image===api+'/sample.png';
   const result=job?.result;
   const locked=busy||!!result;
-  const ready=!!health&&(sample||!!(health.family&&health.pack));
+  const ready=!!health&&((sample ? health.sample!==false : !!(health.localizer || (health.family&&health.pack))));
   const validRoi=!!roi&&roi[2]>roi[0]&&roi[3]>roi[1];
   const canVisit=(target:Step)=>{
     if(busy)return false;
@@ -46,7 +47,7 @@ export function InspectionPage(){
     if(target===2)return !!image;
     return !!image&&confirmed;
   };
-  const check=()=>fetch(api+'/health',{signal:AbortSignal.timeout(5000)}).then(r=>r.json()).then(setHealth).catch(()=>setHealth(null));
+  const check=()=>fetch(api+'/health',{signal:AbortSignal.timeout(5000)}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(h=>setHealth(h.status==='ok'?h:null)).catch(()=>setHealth(null));
   useEffect(()=>{mounted.current=true;void check();return ()=>{mounted.current=false}},[]);
   useEffect(()=>{
     if(!didMount.current){didMount.current=true;return}
@@ -106,7 +107,7 @@ export function InspectionPage(){
     if(!ready||busy||!confirmed||!roi||!image)return;
     setBusy(true);setJob(null);setError('');
     try{
-      const body=sample?{mode:'synthetic'}:{mode:'real',save:true,part,roi,confirmed,image:image.split(',')[1],...health};
+      const body=sample?{mode:'synthetic'}:{mode:'real',save:true,part,roi,confirmed,image:image.split(',')[1],...(health?.localizer ? {localizer:health.localizer} : {family:health?.family,pack:health?.pack})};
       const response=await fetch(api+'/vision/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
       let current:Job=await response.json();
       if(!response.ok)throw Error(current.error||t.errUploadFailed);
@@ -133,7 +134,7 @@ export function InspectionPage(){
   return <div className="max-w-3xl mx-auto space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><p className={small}>{t.inspEyebrow}</p><h1 className="font-display text-2xl font-bold mt-1">{t.inspTitle}</h1></div>
-      <button type="button" onClick={check} className="rounded-full bg-white border border-line px-4 py-2 text-sm flex gap-2 items-center"><span aria-hidden="true" className={'w-2 h-2 rounded-full '+(health?'bg-emerald-500':'bg-amber-500')}/>{health?t.workerOnline:t.workerReconnect}</button>
+      <button type="button" onClick={check} className="rounded-full bg-white border border-line px-4 py-2 text-sm flex gap-2 items-center"><span aria-hidden="true" className={'w-2 h-2 rounded-full '+(health?'bg-emerald-500':'bg-amber-500')}/>{health?[t.workerOnline,health.localizer].filter(Boolean).join(' · '):t.workerReconnect}</button>
     </div>
 
     <nav aria-label={t.progressAria}>
@@ -183,7 +184,7 @@ export function InspectionPage(){
           className={'flex items-center justify-between w-full text-left p-4 text-sm rounded-xl border transition-colors '+(part===p?'bg-brand-light border-brand font-semibold text-ink':'border-line bg-white hover:bg-canvas text-ink')}
         >{localizeTerm(p,language)}{part===p&&<Check size={16} aria-hidden="true" className="text-brand"/>}</button>)}
       </fieldset>
-      <p className="text-sm text-ink-secondary">{health?.family?`${t.step1AuthorizedPrefix} ${health.family}.`:t.step1NoPackInfo}</p>
+      <p className="text-sm text-ink-secondary">{health?.localizer?t.localReviewHint:health?.family?`${t.step1AuthorizedPrefix} ${health.family}.`:t.step1NoPackInfo}</p>
 
       {image&&<div className="flex items-center gap-3 rounded-xl border border-line bg-canvas p-3">
         <img src={image} alt={t.step1PhotoSelectedAlt} className="h-14 w-14 rounded-lg object-cover border border-line shrink-0"/>
@@ -198,7 +199,7 @@ export function InspectionPage(){
 
       <div className="flex flex-wrap gap-3 pt-1">
         <Button type="button" variant={image?'outline':'primary'} disabled={busy} onClick={()=>file.current?.click()} leftIcon={<ImagePlus size={17}/>}>{image?t.step1ChangePhoto:t.step1UploadPhoto}</Button>
-        <Button type="button" variant="soft" className="text-orange-800" disabled={!health||busy} onClick={loadSample} leftIcon={<FlaskConical size={16}/>}>{t.step1LoadSample}</Button>
+        {health && health.sample!==false && <Button type="button" variant="soft" className="text-orange-800" disabled={!health||busy} onClick={loadSample} leftIcon={<FlaskConical size={16}/>}>{t.step1LoadSample}</Button>}
         {image&&<Button type="button" className="ml-auto" onClick={()=>goTo(2)} rightIcon={<ArrowRight size={16}/>}>{t.step1ContinueToRegion}</Button>}
       </div>
     </section>}
@@ -252,7 +253,7 @@ export function InspectionPage(){
       {!result&&<div className="flex items-start gap-3 rounded-xl bg-canvas border border-line-subtle p-4">
         <Scan className="text-brand shrink-0 mt-0.5" size={24} aria-hidden="true"/>
         <div className="space-y-1">
-          <p className="text-sm font-medium text-ink">{busy?(job?.stage||t.step3Submitting):sample?t.step3SamplePrompt:!health?t.step3NoWorker:!ready?t.step3NoPack:t.step3Ready}</p>
+          <p className="text-sm font-medium text-ink">{busy?(job?.stage?localizeTerm(job.stage,language):t.step3Submitting):sample?t.step3SamplePrompt:!health?t.step3NoWorker:!ready?t.step3NoPack:t.step3Ready}</p>
           {busy&&<p role="status" className="text-xs text-ink-secondary">{t.step3KeepOpen}</p>}
         </div>
       </div>}
@@ -262,9 +263,9 @@ export function InspectionPage(){
       {result&&<div className="space-y-4">
         <div className="rounded-xl bg-brand-light p-4 text-orange-900"><strong>{localizeTerm(result.status,language)}</strong><p className="text-sm mt-1">{localizeTerm(result.next_capture.action,language)} · {localizeTerm(result.next_capture.reason,language)}</p></div>
         <div className="space-y-3">
-          {result.observations.map((o,i)=><div key={o.finding_id} className="text-sm border-b border-line pb-3 last:border-b-0 last:pb-0"><strong>{i+1}. {localizeTerm(o.label,language)}</strong><p className="text-ink-secondary">{t.unconfirmedExpertReview}</p><p className="text-xs mt-1 break-words">{t.referencesLabel}: {o.reference_ids.join(', ')}</p></div>)}
+          {result.observations.map((o,i)=><div key={o.finding_id} className="text-sm border-b border-line pb-3 last:border-b-0 last:pb-0"><strong>{i+1}. {localizeTerm(o.label,language)}</strong><p className="text-ink-secondary">{t.unconfirmedExpertReview}</p>{o.reference_ids.length>0&&<p className="text-xs mt-1 break-words">{t.referencesLabel}: {o.reference_ids.join(', ')}</p>}</div>)}
         </div>
-        <p className="text-xs break-all text-ink-secondary">{t.evidencePrefix} {job?.evidence_id}</p>
+        <p className="text-xs break-all text-ink-secondary">{result.pipeline_version && result.pipeline_version+' · '}{t.evidencePrefix} {job?.evidence_id}</p>
       </div>}
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
