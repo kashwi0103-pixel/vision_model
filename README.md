@@ -1,4 +1,4 @@
-# AutoCheck Pro · Photo review
+# MotoLens · Photo review
 
 FastAPI serves the React app and runs DINOv2 on CUDA or CPU. Choose a part, upload an authorized photo, confirm a region and select **Save & analyze**. Open the inspection from the dashboard or history. The latest expert review controls the pending, reviewed and retake counts. Field notes preserve the review status. Reports include the original model output and the review history. Use Print / Save PDF to export.
 
@@ -41,7 +41,7 @@ This checkout needs the team's separately installed vision-engine runtime, inclu
 1. Put this checkout beside the installed `vision-engine` folder, or set `VISION_ENGINE_ROOT` to that folder. The launcher uses its `.venv\Scripts\python.exe` unless you set `VISION_PYTHON`.
 2. Install the backend dependencies once in that same environment. From the repository root in PowerShell run `uv pip install --python ..\vision-engine\.venv\Scripts\python.exe -r backend/requirements.txt`. Adjust the interpreter path for a custom install. The prepared laptop already has these packages.
 3. Double-click **Start Vision.cmd**. The first build needs Node.js and npm if `frontend/dist` is absent. Close any earlier worker using port 8766.
-4. Wait for the model name, then open [AutoCheck](http://127.0.0.1:8766/inspections/new). The local preloader opens the shared Quick Inspector workspace automatically. For personal accounts and two-account review, set `VITE_AUTO_DEMO=false` in `frontend/.env.local` and rebuild. Existing signed-in accounts are preserved. The restricted HTTPS configuration still requires login. The worker badge shows the loaded model. After frontend edits, run `npm.cmd run build` in `frontend` to refresh the built app.
+4. Wait for the model name, then open [MotoLens](http://127.0.0.1:8766/inspections/new). The local preloader opens the shared Quick Inspector workspace automatically. For personal accounts and two-account review, set `VITE_AUTO_DEMO=false` in `frontend/.env.local` and rebuild. Existing signed-in accounts are preserved. The restricted HTTPS configuration still requires login. The worker badge shows the loaded model. After frontend edits, run `npm.cmd run build` in `frontend` to refresh the built app.
 
 ## Local data and access
 

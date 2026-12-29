@@ -1,4 +1,4 @@
-"""AutoCheck Pro. Run from the repo root with python -m backend.main."""
+"""MotoLens. Run from the repo root with python -m backend.main."""
 import base64
 import binascii
 import json
@@ -107,7 +107,7 @@ def now() -> str:
 
 
 # -------------------------------------------------------------------- app ---
-app = FastAPI(title="AutoCheck Pro API", lifespan=lifespan)
+app = FastAPI(title="MotoLens API", lifespan=lifespan)
 app.include_router(accounts.router)
 app.add_middleware(
     CORSMiddleware,

@@ -124,7 +124,7 @@ def main():
         print("Loading the local vision model. Please wait...", flush=True)
         server.model = Localizer(root, os.environ.get("VISION_POLICY", "V15"))
         records.initialize()
-        print("AutoCheck Pro", server.model.version, "http://" + HOST, flush=True)
+        print("MotoLens", server.model.version, "http://" + HOST, flush=True)
         server.serve_forever()
 
 

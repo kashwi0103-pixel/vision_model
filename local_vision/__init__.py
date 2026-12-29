@@ -1,1 +1,1 @@
-"""Local AutoCheck inference bridge."""
+"""Local MotoLens inference bridge."""

@@ -1,4 +1,4 @@
-"""Review-only adapter to the separately installed AutoCheck GPU engine."""
+"""Review-only adapter to the separately installed MotoLens GPU engine."""
 import os
 from pathlib import Path
 import sys

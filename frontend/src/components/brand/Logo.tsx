@@ -96,10 +96,7 @@ export const Logo: React.FC<LogoProps> = ({
               isWhite ? 'text-white' : 'text-ink'
             )}
           >
-            AutoCheck{' '}
-            <span className={isWhite ? 'text-white/90 font-semibold' : 'text-brand'}>
-              Pro
-            </span>
+            Moto<span className={isWhite ? 'text-white/90 font-semibold' : 'text-brand'}>Lens</span>
           </span>
           {showSubtext && (
             <span

@@ -303,7 +303,7 @@ export interface Translations {
 
 export const translations: Record<AppLanguage, Translations> = {
   en: {
-    appTitle: 'AutoCheck Pro — AI Vehicle Inspection Copilot',
+    appTitle: 'MotoLens — AI Vehicle Inspection Copilot',
     brandSubtext: 'Field Service Copilot',
     backToDashboard: 'Back to Dashboard',
     loading: 'Loading…',
@@ -388,7 +388,7 @@ export const translations: Record<AppLanguage, Translations> = {
     statusInsufficientRef: 'Insufficient Reference Coverage',
 
     splashSubtitle: 'AI-Powered Vehicle Inspection & Field Service Copilot',
-    splashTagline: 'AutoCheck Pro · AI for Every Worker',
+    splashTagline: 'MotoLens · AI for Every Worker',
     skipIntro: 'Skip intro →',
 
     authBadgePlatform: 'AI Inspection Platform',
@@ -400,7 +400,7 @@ export const translations: Record<AppLanguage, Translations> = {
     authHeadlineLine1: 'Smarter Inspections.',
     authHeadlineLine2: 'Better Decisions.',
     authLoginDesc:
-      'AutoCheck Pro helps field workers capture clean vehicle evidence, highlight unconfirmed visual anomalies, and prepare review-ready service reports faster.',
+      'MotoLens helps field workers capture clean vehicle evidence, highlight unconfirmed visual anomalies, and prepare review-ready service reports faster.',
     authSignupDesc:
       'Set up your inspector profile to access guided evidence capture, region selection, and review-ready report generation.',
     authFeatureCapture: 'Guided Part Capture',
@@ -453,7 +453,7 @@ export const translations: Record<AppLanguage, Translations> = {
     toastSignedIn: 'Signed in successfully.',
     toastQuickSignedIn: 'Shared demo opened.',
     toastResetSent: 'Password reset request submitted.',
-    toastAccountCreated: 'Account created. Welcome to AutoCheck Pro!',
+    toastAccountCreated: 'Account created. Welcome to MotoLens!',
 
     inspEyebrow: 'Inspection workspace',
     inspTitle: 'Inspect a vehicle part',
@@ -607,7 +607,7 @@ export const translations: Record<AppLanguage, Translations> = {
   },
 
   hi: {
-    appTitle: 'AutoCheck Pro — एआई वाहन निरीक्षण कोपायलट',
+    appTitle: 'MotoLens — एआई वाहन निरीक्षण कोपायलट',
     brandSubtext: 'फील्ड सर्विस कोपायलट',
     backToDashboard: 'डैशबोर्ड पर वापस जाएं',
     loading: 'लोड हो रहा है…',
@@ -692,7 +692,7 @@ export const translations: Record<AppLanguage, Translations> = {
     statusInsufficientRef: 'अपर्याप्त संदर्भ कवरेज',
 
     splashSubtitle: 'एआई-संचालित वाहन निरीक्षण और फील्ड सर्विस कोपायलट',
-    splashTagline: 'AutoCheck Pro · हर कर्मचारी के लिए एआई',
+    splashTagline: 'MotoLens · हर कर्मचारी के लिए एआई',
     skipIntro: 'परिचय छोड़ें →',
 
     authBadgePlatform: 'एआई निरीक्षण प्लेटफ़ॉर्म',
@@ -704,7 +704,7 @@ export const translations: Record<AppLanguage, Translations> = {
     authHeadlineLine1: 'बेहतर निरीक्षण।',
     authHeadlineLine2: 'सही निर्णय।',
     authLoginDesc:
-      'AutoCheck Pro फील्ड कर्मचारियों को स्पष्ट वाहन साक्ष्य कैप्चर करने, अपुष्ट दृश्य असामान्यताओं को चिन्हित करने और समीक्षा के लिए तैयार सेवा रिपोर्ट तेजी से बनाने में मदद करता है।',
+      'MotoLens फील्ड कर्मचारियों को स्पष्ट वाहन साक्ष्य कैप्चर करने, अपुष्ट दृश्य असामान्यताओं को चिन्हित करने और समीक्षा के लिए तैयार सेवा रिपोर्ट तेजी से बनाने में मदद करता है।',
     authSignupDesc:
       'निर्देशित साक्ष्य कैप्चर, क्षेत्र चयन और समीक्षा-तैयार रिपोर्ट बनाने के लिए अपनी निरीक्षक प्रोफ़ाइल सेट करें।',
     authFeatureCapture: 'निर्देशित भाग कैप्चर',
@@ -757,7 +757,7 @@ export const translations: Record<AppLanguage, Translations> = {
     toastSignedIn: 'सफलतापूर्वक लॉग इन हो गया।',
     toastQuickSignedIn: 'साझा डेमो खुल गया।',
     toastResetSent: 'पासवर्ड रीसेट अनुरोध भेजा गया।',
-    toastAccountCreated: 'खाता बन गया। AutoCheck Pro में आपका स्वागत है!',
+    toastAccountCreated: 'खाता बन गया। MotoLens में आपका स्वागत है!',
 
     inspEyebrow: 'निरीक्षण कार्यक्षेत्र',
     inspTitle: 'वाहन के भाग का निरीक्षण करें',

@@ -25,7 +25,7 @@ function Startup({ children }: { children: React.ReactNode }) {
   if (unavailable || (autoDemo && !isAuthenticated)) {
     return <main className="min-h-screen grid place-items-center bg-brand text-white">
       <div className="text-center space-y-5">
-        <h1 className="font-display text-3xl font-bold">AutoCheck Pro</h1>
+        <h1 className="font-display text-3xl font-bold">MotoLens</h1>
         <p role="alert">{language==='hi'?'कनेक्शन नहीं मिला। दोबारा कोशिश करें।':'Could not open the workspace. Check the connection.'}</p>
         <button className="rounded-xl bg-white px-5 py-3 text-brand" onClick={() => window.location.reload()}>
           {language==='hi'?'फिर कोशिश करें':'Retry'}

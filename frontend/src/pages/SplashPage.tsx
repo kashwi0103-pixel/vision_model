@@ -27,7 +27,7 @@ export const SplashPage: React.FC<{onSkip: () => void}> = ({onSkip}) => {
         <Logo variant="white" size="xl" showWordmark={false} className="mb-6" />
 
         <h1 className="font-display text-[40px] md:text-[48px] font-bold tracking-tight text-white leading-tight">
-          AutoCheck Pro
+          MotoLens
         </h1>
         <p className="mt-2.5 text-[15px] md:text-[16px] text-white/85 font-medium tracking-wide">
           {t.splashSubtitle}

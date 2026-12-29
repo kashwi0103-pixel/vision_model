@@ -145,7 +145,7 @@ export const Topbar: React.FC<TopbarProps> = ({
         {/* User profile */}
         <div className="hidden min-[420px]:flex items-center gap-2.5 pl-2 border-l border-line">
           <div className="w-9 h-9 rounded-full bg-brand text-white font-display font-semibold text-[13px] flex items-center justify-center shrink-0 shadow-brand-sm">
-            {shared ? 'AC' : user?.initials || 'RS'}
+            {shared ? 'ML' : user?.initials || 'RS'}
           </div>
           <div className="hidden sm:flex flex-col leading-tight min-w-0">
             <span className="text-[13.5px] font-semibold text-ink truncate max-w-[130px]">
